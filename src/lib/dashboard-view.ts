@@ -15,16 +15,17 @@ export const dashboardViewSchema = z.object({
   page: z.number().int().min(1).default(1),
 });
 export type DashboardView = z.infer<typeof dashboardViewSchema>;
+export function orderColumns(headers: string[]) {
+  return headers.filter((header) =>
+    ["col 1", "pedido", "pedidos", "nº pedido", "nº do pedido", "numero do pedido"].includes(
+      header.toLocaleLowerCase("pt-BR").trim(),
+    ),
+  );
+}
+
 export function validOrderRows(headers: string[], rows: Record<string, string>[]) {
-  const pedido = headers.find((h) => {
-    const low = h.toLowerCase().trim();
-    return (
-      ["pedido", "nº pedido", "nº do pedido", "numero do pedido", "código", "id", "venda"].includes(
-        low,
-      ) || low.startsWith("nº")
-    );
-  });
-  return pedido ? rows.filter((row) => /\d/.test((row[pedido] ?? "").trim())) : rows;
+  const columns = orderColumns(headers);
+  return rows.filter((row) => columns.some((column) => /\d/.test((row[column] ?? "").trim())));
 }
 export function filterDashboardRows(
   headers: string[],
@@ -82,6 +83,7 @@ export function filterDashboardRows(
 }
 
 export function dashboardMetrics(headers: string[], rows: Record<string, string>[]) {
+  rows = validOrderRows(headers, rows);
   const cols = classifyColumns(headers, rows);
   const statusCol =
     headers.find((h) => /status|ok|liberad|conferenc/i.test(h)) ?? cols.categoricalCols[0];

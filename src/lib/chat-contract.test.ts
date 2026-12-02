@@ -68,6 +68,33 @@ describe("GolField chat rules", () => {
     assert.equal(yes.length, 1);
     assert.equal(no.length, 1);
   });
+  it("counts only rows with an order number in Col 1", () => {
+    const headers = ["Col 1", "NF", "LIBERADO", "OK"];
+    const rows = [
+      { "Col 1": "2084801", NF: "", LIBERADO: "TRUE", OK: "OK" },
+      { "Col 1": " ", NF: "550", LIBERADO: "TRUE", OK: "OK" },
+      { "Col 1": "TOTAL", NF: "", LIBERADO: "TRUE", OK: "OK" },
+    ];
+    assert.deepEqual(validOrderRows(headers, rows), [rows[0]]);
+    assert.deepEqual(dashboardMetrics(headers, rows), {
+      total: 1,
+      liberado: 1,
+      naoLiberado: 0,
+      entregue: 1,
+    });
+  });
+  it("accepts a number in either Col 1 or Pedidos and counts a row once", () => {
+    const rows = [
+      { "Col 1": "", Pedidos: "102" },
+      { "Col 1": "103", Pedidos: "" },
+      { "Col 1": "104", Pedidos: "104" },
+      { "Col 1": "", Pedidos: "" },
+    ];
+    assert.equal(validOrderRows(["Col 1", "Pedidos"], rows).length, 3);
+  });
+  it("does not count other filled fields as an order", () => {
+    assert.equal(validOrderRows(["CLIENTE", "NF"], [{ CLIENTE: "Ana", NF: "550" }]).length, 0);
+  });
   it("counts Entregue from the OK column", () => {
     assert.equal(
       dashboardMetrics(

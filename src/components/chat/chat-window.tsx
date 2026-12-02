@@ -4,7 +4,17 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { ArrowUpRight, CalendarRange, ChevronDown, Check, Clipboard, Loader2, Save, ShieldCheck, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarRange,
+  ChevronDown,
+  Check,
+  Clipboard,
+  Loader2,
+  Save,
+  ShieldCheck,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -176,108 +186,119 @@ export function ChatWindow({
               title="GolField IA"
             />
           )}
-          {messages.map((message) => (
-            <Message key={message.id} from={message.role} className="max-w-full">
-              <MessageContent
-                className={
-                  message.role === "user"
-                    ? "bg-chat-user text-chat-user-foreground rounded-md"
-                    : "w-full"
-                }
-              >
-                {message.parts.map((part, index) =>
-                  part.type === "text" ? (
-                    <MessageResponse
-                      key={index}
-                      isAnimating={
-                        busy &&
-                        message.role === "assistant" &&
-                        message.id === messages[messages.length - 1]?.id
-                      }
-                    >
-                      {part.text}
-                    </MessageResponse>
-                  ) : (
-                    <div key={part.toolCallId} className="w-full min-w-0">
-                      <Tool defaultOpen={false}>
-                        <ToolHeader
-                          type="dynamic-tool"
-                          toolName={part.toolName}
-                          state={part.state}
-                          title={toolTitles[part.toolName] ?? "Ação no painel"}
-                        />
-                        <ToolContent>
-                          <ToolInput input={part.input} />
-                          {part.state !== "input-available" && (
-                            <ToolOutput
-                              output={
-                                part.state === "output-available" ? (
-                                  <p className="p-3 text-sm">{part.output.text}</p>
-                                ) : undefined
-                              }
-                              errorText={part.state === "output-error" ? part.errorText : undefined}
-                            />
-                          )}
-                        </ToolContent>
-                      </Tool>
-                      {part.state === "output-available" && part.output.actionId && (
-                        <ActionReview
-                          action={actions.data?.find(
-                            (action) => action.id === part.output.actionId,
-                          )}
-                          busy={busy}
-                          onSaved={refreshHistory}
-                        />
-                      )}
-                      {part.state === "output-available" && part.output.view && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            sessionStorage.setItem(
-                              "golfield_pending_view",
-                              JSON.stringify(part.output.view),
-                            );
-                            void navigate({ to: "/" });
-                          }}
-                        >
-                          <ArrowUpRight />
-                          Ver seleção no painel
-                        </Button>
-                      )}
-                    </div>
-                  ),
-                )}
-              </MessageContent>
-              {message.role === "assistant" &&
-                message.parts.some((part) => part.type === "text") && (
-                  <MessageActions>
-                    <MessageAction
-                      tooltip="Copiar resposta"
-                      label="Copiar resposta"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(
-                            message.parts
-                              .filter((part) => part.type === "text")
-                              .map((part) => part.text)
-                              .join("\n"),
-                          );
-                          toast.success("Resposta copiada.");
-                        } catch {
-                          toast.error("Não foi possível copiar.");
+          {messages
+            .filter(
+              (message) =>
+                !(
+                  busy &&
+                  message.role === "assistant" &&
+                  message.id === messages[messages.length - 1]?.id
+                ),
+            )
+            .map((message) => (
+              <Message key={message.id} from={message.role} className="max-w-full">
+                <MessageContent
+                  className={
+                    message.role === "user"
+                      ? "bg-chat-user text-chat-user-foreground rounded-md"
+                      : "w-full"
+                  }
+                >
+                  {message.parts.map((part, index) =>
+                    part.type === "text" ? (
+                      <MessageResponse
+                        key={index}
+                        isAnimating={
+                          busy &&
+                          message.role === "assistant" &&
+                          message.id === messages[messages.length - 1]?.id
                         }
-                      }}
-                    >
-                      <Clipboard />
-                    </MessageAction>
-                  </MessageActions>
-                )}
-            </Message>
-          ))}
-          {status === "submitted" && (
+                      >
+                        {part.text}
+                      </MessageResponse>
+                    ) : (
+                      <div key={part.toolCallId} className="w-full min-w-0">
+                        <Tool defaultOpen={false}>
+                          <ToolHeader
+                            type="dynamic-tool"
+                            toolName={part.toolName}
+                            state={part.state}
+                            title={toolTitles[part.toolName] ?? "Ação no painel"}
+                          />
+                          <ToolContent>
+                            <ToolInput input={part.input} />
+                            {part.state !== "input-available" && (
+                              <ToolOutput
+                                output={
+                                  part.state === "output-available" ? (
+                                    <p className="p-3 text-sm">{part.output.text}</p>
+                                  ) : undefined
+                                }
+                                errorText={
+                                  part.state === "output-error" ? part.errorText : undefined
+                                }
+                              />
+                            )}
+                          </ToolContent>
+                        </Tool>
+                        {part.state === "output-available" && part.output.actionId && (
+                          <ActionReview
+                            action={actions.data?.find(
+                              (action) => action.id === part.output.actionId,
+                            )}
+                            busy={busy}
+                            onSaved={refreshHistory}
+                          />
+                        )}
+                        {part.state === "output-available" && part.output.view && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              sessionStorage.setItem(
+                                "golfield_pending_view",
+                                JSON.stringify(part.output.view),
+                              );
+                              void navigate({ to: "/" });
+                            }}
+                          >
+                            <ArrowUpRight />
+                            Ver seleção no painel
+                          </Button>
+                        )}
+                      </div>
+                    ),
+                  )}
+                </MessageContent>
+                {message.role === "assistant" &&
+                  message.parts.some((part) => part.type === "text") && (
+                    <MessageActions>
+                      <MessageAction
+                        tooltip="Copiar resposta"
+                        label="Copiar resposta"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(
+                              message.parts
+                                .filter((part) => part.type === "text")
+                                .map((part) => part.text)
+                                .join("\n"),
+                            );
+                            toast.success("Resposta copiada.");
+                          } catch {
+                            toast.error("Não foi possível copiar.");
+                          }
+                        }}
+                      >
+                        <Clipboard />
+                      </MessageAction>
+                    </MessageActions>
+                  )}
+              </Message>
+            ))}
+          {busy && (
             <div role="status" className="py-2 text-sm text-muted-foreground">
-              <Shimmer>Consultando o painel…</Shimmer>
+              <Shimmer>Pensando...</Shimmer>
             </div>
           )}
           {error && (
@@ -299,70 +320,70 @@ export function ChatWindow({
           </p>
         ) : access.data?.allowed ? (
           <>
-          <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" disabled={busy} className="gap-2">
-                  <CalendarRange className="size-4" />
-                  Meses: {selected.length ? selected.join(", ") : "nenhum"}
-                  <ChevronDown className="size-3.5 opacity-60" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="w-64 p-2">
-                <p className="px-2 pb-2 text-xs text-muted-foreground">
-                  Escolha um ou mais meses para a IA analisar juntos
-                </p>
-                <div className="max-h-72 overflow-y-auto">
-                  {sheets.data?.sheets.map((sheet) => {
-                    const on = selected.includes(sheet.title);
-                    return (
-                      <label
-                        key={sheet.id}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-                      >
-                        <Checkbox
-                          checked={on}
-                          onCheckedChange={(v) =>
-                            setSelected((prev) =>
-                              v
-                                ? [...prev, sheet.title]
-                                : prev.length > 1
-                                  ? prev.filter((t) => t !== sheet.title)
-                                  : prev,
-                            )
-                          }
-                        />
-                        {sheet.title}
-                      </label>
-                    );
-                  })}
-                </div>
-              </PopoverContent>
-            </Popover>
-          </div>
-          <PromptInput onSubmit={({ text }) => ask(text)}>
-            <PromptInputTextarea
-              ref={textarea}
-              autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Mensagem para GolField IA…"
-              aria-label="Mensagem para GolField IA"
-              maxLength={20000}
-              className="min-h-16 max-h-44"
-            />
-            <PromptInputFooter className="justify-end">
-              <PromptInputSubmit
-                status={status}
-                onStop={() => {
-                  void stop();
-                }}
-                disabled={!busy && !draft.trim()}
-                aria-label={busy ? "Interromper resposta" : "Enviar mensagem"}
-                className="shrink-0"
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" disabled={busy} className="gap-2">
+                    <CalendarRange className="size-4" />
+                    Meses: {selected.length ? selected.join(", ") : "nenhum"}
+                    <ChevronDown className="size-3.5 opacity-60" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-64 p-2">
+                  <p className="px-2 pb-2 text-xs text-muted-foreground">
+                    Escolha um ou mais meses para a IA analisar juntos
+                  </p>
+                  <div className="max-h-72 overflow-y-auto">
+                    {sheets.data?.sheets.map((sheet) => {
+                      const on = selected.includes(sheet.title);
+                      return (
+                        <label
+                          key={sheet.id}
+                          className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+                        >
+                          <Checkbox
+                            checked={on}
+                            onCheckedChange={(v) =>
+                              setSelected((prev) =>
+                                v
+                                  ? [...prev, sheet.title]
+                                  : prev.length > 1
+                                    ? prev.filter((t) => t !== sheet.title)
+                                    : prev,
+                              )
+                            }
+                          />
+                          {sheet.title}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            </div>
+            <PromptInput onSubmit={({ text }) => ask(text)}>
+              <PromptInputTextarea
+                ref={textarea}
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Mensagem para GolField IA…"
+                aria-label="Mensagem para GolField IA"
+                maxLength={20000}
+                className="min-h-16 max-h-44"
               />
-            </PromptInputFooter>
-          </PromptInput>
+              <PromptInputFooter className="justify-end">
+                <PromptInputSubmit
+                  status={status}
+                  onStop={() => {
+                    void stop();
+                  }}
+                  disabled={!busy && !draft.trim()}
+                  aria-label={busy ? "Interromper resposta" : "Enviar mensagem"}
+                  className="shrink-0"
+                />
+              </PromptInputFooter>
+            </PromptInput>
           </>
         ) : (
           <Button variant="outline" onClick={() => navigate({ to: "/" })}>

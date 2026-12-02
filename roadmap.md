@@ -1,8 +1,12 @@
 # Chat de IA no GolField
 
+- [x] Exigir consulta de todos os meses marcados em cada pergunta e bloquear ações fora da seleção — pergunta real consultou os quatro meses.
+- [x] Contar e exibir apenas pedidos identificados em Col 1 ou Pedido/Pedidos, com título Pedido junto a Editar — painel e testes verificados.
+- [x] Mostrar somente Pensando… enquanto a IA trabalha e exibir o resultado ou erro apenas ao terminar — pergunta real verificada.
+
 - [x] Adicionar Configurações ao painel com o estado real da conexão ChatGPT e acesso à solicitação oficial — verificado após login em computador e celular.
 - [x] Liberar o botão Continuar com ChatGPT nas Configurações (login OpenAI real, conexão protegida).
-- [ ] Confirmar a primeira resposta usando a conta Plus — depende do login da usuária.
+- [x] Confirmar resposta usando a conta conectada — pergunta real retornou os totais dos quatro meses selecionados.
 
 - [x] Verificar a abertura da IA pelo painel no site publicado — abriu com login real, sem reproduzir a falha da captura.
 - [x] Impedir inferência com cobrança por API separada ou créditos Lovable conforme escolha da usuária.

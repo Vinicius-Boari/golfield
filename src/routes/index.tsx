@@ -1,7 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboardSession, validateDashboardLogin } from "@/lib/dashboard-login.functions";
-import { dashboardViewSchema, filterDashboardRows, validOrderRows } from "@/lib/dashboard-view";
+import {
+  dashboardViewSchema,
+  filterDashboardRows,
+  validOrderRows,
+  orderColumns,
+} from "@/lib/dashboard-view";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -685,6 +690,11 @@ function DashboardContent({
   };
 
   const validRows = useMemo(() => validOrderRows(headers, rows), [headers, rows]);
+  const pedidoColumns = useMemo(() => orderColumns(headers), [headers]);
+  const tableHeaders = useMemo(
+    () => [...pedidoColumns, ...headers.filter((header) => !pedidoColumns.includes(header))],
+    [headers, pedidoColumns],
+  );
   const view = useMemo(
     () =>
       dashboardViewSchema.parse({
@@ -1064,14 +1074,14 @@ function DashboardContent({
                   <th className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap no-print">
                     Ações
                   </th>
-                  {headers.map((h) => (
+                  {tableHeaders.map((h) => (
                     <th
                       key={h}
                       className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap select-none cursor-pointer hover:text-foreground"
                       onClick={() => toggleSort(h)}
                     >
                       <span className="inline-flex items-center gap-1">
-                        {h}
+                        {pedidoColumns.includes(h) ? "Pedido" : h}
                         <ChevronsUpDown
                           className={cn("h-3 w-3", sortKey === h ? "opacity-100" : "opacity-30")}
                         />
@@ -1104,7 +1114,7 @@ function DashboardContent({
                           onSaved={refetch}
                         />
                       </td>
-                      {headers.map((h) => {
+                      {tableHeaders.map((h) => {
                         const v = row[h] ?? "";
                         return (
                           <td
