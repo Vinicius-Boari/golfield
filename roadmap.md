@@ -1,5 +1,8 @@
 # Chat de IA no GolField
 
+- [x] Adicionar Configurações ao painel com o estado real da conexão ChatGPT e acesso à solicitação oficial — verificado após login em computador e celular.
+- [ ] Liberar login e autorização de cotas pelo próprio painel — depende do cliente oficial aprovado pela OpenAI para o site hospedado.
+
 - [x] Verificar a abertura da IA pelo painel no site publicado — abriu com login real, sem reproduzir a falha da captura.
 - [x] Impedir inferência com cobrança por API separada ou créditos Lovable conforme escolha da usuária.
 - [ ] Habilitar respostas de análise dos pedidos usando somente cotas ChatGPT — depende de aprovação e cliente OAuth oficial da OpenAI para o site; não há credenciais habilitadas.
