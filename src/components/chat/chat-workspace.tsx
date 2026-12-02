@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  FileText,
   Check,
   Loader2,
   Menu,
@@ -129,6 +130,12 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
             disabled={creation.isPending}
           >
             {creation.isPending ? <Loader2 className="animate-spin" /> : <Plus />}Nova conversa
+          </Button>
+          <Button variant="ghost" className="w-full justify-start" asChild>
+            <Link to="/reports">
+              <FileText />
+              Relatório
+            </Link>
           </Button>
           <Button variant="ghost" className="w-full justify-start" asChild>
             <Link to="/">

@@ -1,4 +1,6 @@
-import { describe, test, expect } from "bun:test";
+import { describe, it as test } from "node:test";
+import assert from "node:assert/strict";
+const expect = (actual: string) => ({ toBe: (expected: string) => assert.equal(actual, expected) });
 import { nextReportTime } from "./report-schedule";
 const base = { frequency: "daily" as const, interval_hours: 1, time_of_day: "09:00", weekday: 1 };
 describe("Report schedules", () => {
