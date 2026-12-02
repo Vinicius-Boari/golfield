@@ -1,7 +1,7 @@
 # Chat de IA no GolField
 
 - [x] Usar sempre a primeira coluna de cada aba como Pedido na tabela, nos indicadores e na IA, preservando colunas com títulos repetidos — todas as abas conferidas; Novembro passou de 0 para 329 pedidos.
-- [ ] Publicar a correção da leitura dos pedidos.
+- [x] Solicitar a publicação da correção da leitura dos pedidos.
 
 - [x] Destacar somente campos vazios da tabela em vermelho piscante e conferir no painel.
 - [x] Solicitar publicação do destaque dos campos vazios após a conferência.
