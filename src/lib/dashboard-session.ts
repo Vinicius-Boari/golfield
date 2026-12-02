@@ -1,4 +1,5 @@
-import { nextBrasiliaMidnight } from "./chat-contract";
+// The browser stays signed in for a year after the panel login.
+export const DASHBOARD_SESSION_MS = 365 * 24 * 60 * 60 * 1000;
 
 // A server-owned principal for the dashboard's single shared account.
 export const DASHBOARD_OWNER_ID = "8c12d5ca-474f-4f36-a715-f843c19770d6";
@@ -15,7 +16,7 @@ async function signingKey(secret: string) {
 }
 
 export async function issueDashboardSession(secret: string, now = new Date()) {
-  const expiresAt = nextBrasiliaMidnight(now).getTime();
+  const expiresAt = now.getTime() + DASHBOARD_SESSION_MS;
   const payload = `${DASHBOARD_OWNER_ID}.${expiresAt}.${crypto.randomUUID()}`;
   const signature = await crypto.subtle.sign(
     "HMAC",

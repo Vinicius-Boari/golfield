@@ -14,7 +14,7 @@ describe("Single dashboard and chat login", () => {
     const session = await issueDashboardSession(secret, loginTime);
     assert.deepEqual(await verifyDashboardSession(session.token, secret, loginTime.getTime()), {
       userId: DASHBOARD_OWNER_ID,
-      expiresAt: new Date("2026-12-03T03:00:00Z").getTime(),
+      expiresAt: session.expiresAt,
     });
   });
 
@@ -23,16 +23,10 @@ describe("Single dashboard and chat login", () => {
     assert.equal(await verifyDashboardSession(undefined, secret), null);
   });
 
-  it("expires the panel and chat session together at midnight in Brasilia", async () => {
+  it("keeps the browser signed in on later visits without a new login", async () => {
     const session = await issueDashboardSession(secret, loginTime);
-    assert.notEqual(
-      await verifyDashboardSession(session.token, secret, Date.parse("2026-12-03T02:59:59Z")),
-      null,
-    );
-    assert.equal(
-      await verifyDashboardSession(session.token, secret, Date.parse("2026-12-03T03:00:00Z")),
-      null,
-    );
+    const nextMonth = loginTime.getTime() + 30 * 86400000;
+    assert.notEqual(await verifyDashboardSession(session.token, secret, nextMonth), null);
   });
 
   it("rejects a forged expiry or signature before granting chat access", async () => {
