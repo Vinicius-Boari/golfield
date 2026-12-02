@@ -126,6 +126,89 @@ export type Database = {
         }
         Relationships: []
       }
+      chatgpt_connections: {
+        Row: {
+          access_expires_at: string | null
+          access_token_ciphertext: string | null
+          client_id: string | null
+          created_at: string
+          email: string | null
+          host_id: string
+          id_token_ciphertext: string | null
+          model: string | null
+          refresh_token_ciphertext: string | null
+          scopes: string[]
+          subject: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_expires_at?: string | null
+          access_token_ciphertext?: string | null
+          client_id?: string | null
+          created_at?: string
+          email?: string | null
+          host_id: string
+          id_token_ciphertext?: string | null
+          model?: string | null
+          refresh_token_ciphertext?: string | null
+          scopes?: string[]
+          subject?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          access_expires_at?: string | null
+          access_token_ciphertext?: string | null
+          client_id?: string | null
+          created_at?: string
+          email?: string | null
+          host_id?: string
+          id_token_ciphertext?: string | null
+          model?: string | null
+          refresh_token_ciphertext?: string | null
+          scopes?: string[]
+          subject?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      chatgpt_oauth_attempts: {
+        Row: {
+          client_id: string
+          created_at: string
+          expires_at: string
+          nonce: string
+          redirect_uri: string
+          state: string
+          user_id: string
+          verifier_ciphertext: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          expires_at: string
+          nonce: string
+          redirect_uri: string
+          state: string
+          user_id: string
+          verifier_ciphertext: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          expires_at?: string
+          nonce?: string
+          redirect_uri?: string
+          state?: string
+          user_id?: string
+          verifier_ciphertext?: string
+        }
+        Relationships: []
+      }
       dashboard_access: {
         Row: {
           expires_at: string
