@@ -47,6 +47,10 @@ function ChatHome() {
       <main className="flex-1 flex flex-col items-center justify-center px-6 gap-6">
         <img src="/golfield-assistant.svg" alt="" className="size-16" />
         <h1 className="text-3xl font-semibold">GolField IA</h1>
+        <p role="status" className="max-w-lg text-center text-sm text-muted-foreground">
+          Respostas pausadas. A conexão pelas cotas do ChatGPT aguarda habilitação da OpenAI.
+          Nenhum crédito de IA será consumido enquanto isso.
+        </p>
         <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
           {mutation.isPending ? <Loader2 className="animate-spin" /> : <Plus />}Nova conversa
         </Button>

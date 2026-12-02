@@ -25,6 +25,7 @@ import {
 } from "./dashboard-view";
 import { requireDashboardAccess, type ChatIdentity } from "./chat-access.server";
 import { fetchSheet, fetchSheets, appendRow, updateRow } from "./sheets.server";
+import { requireChatInferenceBilling } from "./chat-billing-policy";
 
 export async function loadThread(identity: ChatIdentity, threadId: string) {
   const { data: thread, error } = await identity.supabase
@@ -427,6 +428,7 @@ export async function chatResponse(
   signal: AbortSignal,
 ) {
   await requireDashboardAccess(identity);
+  requireChatInferenceBilling();
   const loaded = await loadThread(identity, body.threadId);
   const runId = crypto.randomUUID();
   const { data: lock, error: lockError } = await identity.supabase

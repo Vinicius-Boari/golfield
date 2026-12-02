@@ -1,5 +1,9 @@
 # Chat de IA no GolField
 
+- [x] Verificar a abertura da IA pelo painel no site publicado — abriu com login real, sem reproduzir a falha da captura.
+- [x] Impedir inferência com cobrança por API separada ou créditos Lovable conforme escolha da usuária.
+- [ ] Habilitar respostas de análise dos pedidos usando somente cotas ChatGPT — depende de aprovação e cliente OAuth oficial da OpenAI para o site; não há credenciais habilitadas.
+
 - [x] Unificar o acesso da IA com o login do painel e verificar conversas sem uma segunda tela de login.
 
 - [x] Habilitar Lovable Cloud e salvar conversas com o acesso único do painel.
