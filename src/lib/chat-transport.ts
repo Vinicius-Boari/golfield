@@ -15,6 +15,7 @@ export function readDashboardView(): DashboardView {
 
 export function createChatTransport(
   getView: () => DashboardView,
+  getSheets: () => string[],
   onTool: (part: ChatPart) => void,
 ): ChatTransport<ChatMessage> {
   return {
@@ -32,7 +33,7 @@ export function createChatTransport(
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ threadId: chatId, text, view: getView() }),
+        body: JSON.stringify({ threadId: chatId, text, view: getView(), sheets: getSheets() }),
         ...(abortSignal ? { signal: abortSignal } : {}),
       });
       if (!response.ok) {

@@ -4,7 +4,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import { ArrowUpRight, Check, Clipboard, Loader2, Save, ShieldCheck, X } from "lucide-react";
+import { ArrowUpRight, CalendarRange, ChevronDown, Check, Clipboard, Loader2, Save, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -42,18 +42,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
 import { getChatAccess, listChatActions, respondChatAction } from "@/lib/chat.functions";
 import { createChatTransport, readDashboardView } from "@/lib/chat-transport";
 import { dashboardViewSchema, type DashboardView } from "@/lib/dashboard-view";
 import { actionValuesSchema, type ChatMessage, type ChatPart } from "@/lib/chat-contract";
 import { threadQuery } from "@/lib/chat-queries";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
 import { listSheets } from "@/lib/sheets.functions";
 
 const toolTitles: Record<string, string> = {
@@ -81,6 +76,15 @@ export function ChatWindow({
   const [sheetTitle, setSheetTitle] = useState(
     initialSheet ?? readDashboardView().sheetTitle ?? "",
   );
+  const [selected, setSelected] = useState<string[]>(() => {
+    const t = initialSheet ?? readDashboardView().sheetTitle;
+    return t ? [t] : [];
+  });
+  const selectedRef = useRef<string[]>(selected);
+  selectedRef.current = selected;
+  useEffect(() => {
+    if (selected[0] && selected[0] !== sheetTitle) setSheetTitle(selected[0]);
+  }, [selected, sheetTitle]);
   const viewRef = useRef<DashboardView>(readDashboardView());
   viewRef.current =
     viewRef.current.sheetTitle === sheetTitle
@@ -97,13 +101,16 @@ export function ChatWindow({
     enabled: access.data?.allowed === true,
   });
   useEffect(() => {
-    if (!sheetTitle && sheets.data?.sheets.length)
-      setSheetTitle(sheets.data.sheets[sheets.data.sheets.length - 1]?.title ?? "");
-  }, [sheetTitle, sheets.data]);
+    if (!selected.length && sheets.data?.sheets.length) {
+      const last = sheets.data.sheets[sheets.data.sheets.length - 1]?.title;
+      if (last) setSelected([last]);
+    }
+  }, [selected.length, sheets.data]);
   const transport = useMemo(
     () =>
       createChatTransport(
         () => viewRef.current,
+        () => selectedRef.current,
         (part: ChatPart) => {
           if (part.type === "dynamic-tool" && part.state === "output-available") {
             if (part.output.actionId)
@@ -158,20 +165,6 @@ export function ChatWindow({
         <div className="flex items-center gap-2 min-w-0">
           <ShieldCheck className="size-4 text-muted-foreground shrink-0" />
           <span className="hidden lg:inline text-xs text-muted-foreground">Privado</span>
-          {access.data?.allowed && (
-            <Select value={sheetTitle} onValueChange={setSheetTitle} disabled={busy}>
-              <SelectTrigger aria-label="Aba da conversa" className="w-36 sm:w-48">
-                <SelectValue placeholder="Escolher aba" />
-              </SelectTrigger>
-              <SelectContent>
-                {sheets.data?.sheets.map((sheet) => (
-                  <SelectItem key={sheet.id} value={sheet.title}>
-                    {sheet.title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
         </div>
       </header>
       <Conversation className="min-h-0">
@@ -305,6 +298,48 @@ export function ChatWindow({
             Verificando acesso…
           </p>
         ) : access.data?.allowed ? (
+          <>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={busy} className="gap-2">
+                  <CalendarRange className="size-4" />
+                  Meses: {selected.length ? selected.join(", ") : "nenhum"}
+                  <ChevronDown className="size-3.5 opacity-60" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-64 p-2">
+                <p className="px-2 pb-2 text-xs text-muted-foreground">
+                  Escolha um ou mais meses para a IA analisar juntos
+                </p>
+                <div className="max-h-72 overflow-y-auto">
+                  {sheets.data?.sheets.map((sheet) => {
+                    const on = selected.includes(sheet.title);
+                    return (
+                      <label
+                        key={sheet.id}
+                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+                      >
+                        <Checkbox
+                          checked={on}
+                          onCheckedChange={(v) =>
+                            setSelected((prev) =>
+                              v
+                                ? [...prev, sheet.title]
+                                : prev.length > 1
+                                  ? prev.filter((t) => t !== sheet.title)
+                                  : prev,
+                            )
+                          }
+                        />
+                        {sheet.title}
+                      </label>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
           <PromptInput onSubmit={({ text }) => ask(text)}>
             <PromptInputTextarea
               ref={textarea}
@@ -328,6 +363,7 @@ export function ChatWindow({
               />
             </PromptInputFooter>
           </PromptInput>
+          </>
         ) : (
           <Button variant="outline" onClick={() => navigate({ to: "/" })}>
             Voltar ao painel
