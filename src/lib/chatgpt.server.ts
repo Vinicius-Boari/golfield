@@ -86,8 +86,16 @@ async function getRow(userId: string) {
 }
 
 export async function chatgptStatus(userId: string) {
-  const row = await getRow(userId);
+  let row = await getRow(userId);
   const connected = !!row?.refresh_token_ciphertext;
+  if (connected && !/luna/i.test(row?.model ?? "")) {
+    try {
+      await getChatgptAccess(userId);
+      row = await getRow(userId);
+    } catch (e) {
+      console.error("ChatGPT model refresh failed", e instanceof Error ? e.message : e);
+    }
+  }
   return {
     connected,
     email: connected ? row?.email ?? null : null,
@@ -237,11 +245,17 @@ export async function completeChatgptConnect(userId: string, callbackUrl: string
 async function pickModel(accessToken: string) {
   const res = await fetch(`${RESOURCE}/models`, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!res.ok) return null;
-  const body = (await res.json()) as { models?: { slug: string; visibility?: string }[] };
-  const models = body.models ?? [];
+  const body = (await res.json()) as {
+    models?: { slug?: string; id?: string; title?: string; display_name?: string; visibility?: string }[];
+    data?: { slug?: string; id?: string; title?: string; display_name?: string; visibility?: string }[];
+  };
+  const models = (body.models ?? body.data ?? [])
+    .map((m) => ({ ...m, key: m.slug ?? m.id ?? "", label: `${m.slug ?? ""} ${m.id ?? ""} ${m.title ?? ""} ${m.display_name ?? ""}` }))
+    .filter((m) => m.key);
+  console.log("ChatGPT available models", models.map((m) => m.key).join(", "));
   // Preferred model chosen by the user: GPT-6.0 Luna.
-  const preferred = models.find((m) => /luna/i.test(m.slug) && /6(\.0)?/.test(m.slug));
-  return preferred?.slug ?? models.find((m) => m.visibility === "list")?.slug ?? models[0]?.slug ?? null;
+  const preferred = models.find((m) => /luna/i.test(m.label));
+  return preferred?.key ?? models.find((m) => m.visibility === "list")?.key ?? models[0]?.key ?? null;
 }
 
 export async function disconnectChatgpt(userId: string) {
