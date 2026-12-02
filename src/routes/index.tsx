@@ -1175,7 +1175,16 @@ function DashboardContent({
 
 function CellRender({ value, header }: { value: string; header: string }) {
   const v = value.trim();
-  if (!v) return <span className="text-muted-foreground/40">—</span>;
+  if (!v)
+    return (
+      <span
+        className="missing-field inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold"
+        aria-label={`${header}: não preenchido`}
+        title={`${header}: não preenchido`}
+      >
+        Não preenchido
+      </span>
+    );
   if (/^(ok|true|sim|liberad|conclu|entregue)/i.test(v))
     return (
       <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20">
@@ -1369,7 +1378,9 @@ function AddRecordButton({
           >
             {headers.map((h, index) => (
               <div key={h} className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{index === 0 ? "Pedido" : h}</label>
+                <label className="text-xs font-medium text-muted-foreground">
+                  {index === 0 ? "Pedido" : h}
+                </label>
                 <Input
                   value={values[h] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [h]: e.target.value }))}
@@ -1478,7 +1489,9 @@ function EditRecordButton({
           >
             {headers.map((h, index) => (
               <div key={h} className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{index === 0 ? "Pedido" : h}</label>
+                <label className="text-xs font-medium text-muted-foreground">
+                  {index === 0 ? "Pedido" : h}
+                </label>
                 <Input
                   value={values[h] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [h]: e.target.value }))}

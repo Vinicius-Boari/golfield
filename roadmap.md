@@ -1,5 +1,8 @@
 # Chat de IA no GolField
 
+- [x] Destacar somente campos vazios da tabela em vermelho piscante e conferir no painel.
+- [ ] Publicar o destaque dos campos vazios após a conferência.
+
 - [x] Remover a tela, os botões e as gerações automáticas de relatórios, preservando todo o histórico salvo conforme escolha da usuária.
 - [x] Publicar a atualização após concluir as verificações da remoção.
 

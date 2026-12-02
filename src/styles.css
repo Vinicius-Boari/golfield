@@ -368,7 +368,30 @@
   --popover: var(--chat-panel);
   --popover-foreground: var(--chat-foreground);
 }
+.missing-field {
+  color: var(--destructive);
+  background-color: color-mix(in oklab, var(--destructive) 12%, transparent);
+  animation: missing-field-blink 1.8s ease-in-out infinite;
+}
+
+@keyframes missing-field-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media print {
+  .missing-field {
+    animation: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .missing-field,
   .animate-spin,
   .animate-ping {
     animation: none;
