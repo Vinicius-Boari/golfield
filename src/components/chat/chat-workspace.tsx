@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   Check,
   Loader2,
-  LogOut,
   Menu,
   MessageCircle,
   MoreHorizontal,
@@ -16,7 +15,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
 import {
   createChatThread,
   deleteChatThread,
@@ -25,7 +23,6 @@ import {
 } from "@/lib/chat.functions";
 import { readDashboardView } from "@/lib/chat-transport";
 import { threadsQuery } from "@/lib/chat-queries";
-import { useAppAccount } from "@/components/account-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -49,7 +46,6 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
   const { data: initial } = useSuspenseQuery(threadsQuery);
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { user } = useAppAccount();
   const [open, setOpen] = useState(false);
   const [older, setOlder] = useState<Thread[]>([]);
   const [page, setPage] = useState(1);
@@ -215,22 +211,7 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
           )}
         </nav>
         <div className="border-t p-4 flex items-center gap-2">
-          <div className="min-w-0 flex-1 text-xs text-muted-foreground truncate">
-            {user?.email ?? "Minha conta"}
-          </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            title="Sair da conta"
-            aria-label="Sair da conta"
-            onClick={async () => {
-              const { error } = await supabase.auth.signOut();
-              if (error) toast.error(error.message);
-              else await navigate({ to: "/auth", search: { next: "/chat", mode: "login" } });
-            }}
-          >
-            <LogOut />
-          </Button>
+          <div className="min-w-0 flex-1 text-xs text-muted-foreground truncate">GolField</div>
         </div>
       </aside>
       <div className="min-w-0 flex-1 flex flex-col">

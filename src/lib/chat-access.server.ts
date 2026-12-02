@@ -1,37 +1,23 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { readDashboardSession } from "./dashboard-session.server";
 
-export type ChatIdentity = { supabase: SupabaseClient<Database>; userId: string };
+export type ChatIdentity = {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  expiresAt: number;
+};
 export async function authenticateChat(request: Request): Promise<ChatIdentity> {
-  const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!token || !url || !key) throw new Error("Entre na sua conta para usar o chat.");
-  const supabase = createClient<Database>(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      headers: { Authorization: `Bearer ${token}` },
-      fetch: (input, init) => {
-        const headers = new Headers(init?.headers);
-        headers.set("apikey", key);
-        return fetch(input, { ...init, headers });
-      },
-    },
-  });
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) throw new Error("Sua sessão expirou. Entre novamente.");
-  return { supabase, userId: data.user.id };
+  const session = await readDashboardSession(request);
+  if (!session) throw new Error("Sua sessão expirou. Entre novamente no painel.");
+  // Only the server-verified shared dashboard account can reach these owner-scoped queries.
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return { supabase: supabaseAdmin, userId: session.userId, expiresAt: session.expiresAt };
 }
 
 export async function requireDashboardAccess(identity: ChatIdentity) {
-  const { data, error } = await identity.supabase
-    .from("dashboard_access")
-    .select("expires_at")
-    .eq("user_id", identity.userId)
-    .maybeSingle();
-  if (error) throw new Error("Não foi possível verificar o acesso ao painel.");
-  if (!data || Date.parse(data.expires_at) <= Date.now())
-    throw new Error("Confirme a senha do painel para acessar a planilha pelo chat.");
+  if (identity.expiresAt <= Date.now())
+    throw new Error("Sua sessão expirou. Entre novamente no painel.");
 }
 
 export async function verifyDashboardPassword(password: string) {

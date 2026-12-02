@@ -4,7 +4,7 @@ import { ChatWorkspace } from "@/components/chat/chat-workspace";
 import { ChatWindow } from "@/components/chat/chat-window";
 import { threadQuery, threadsQuery } from "@/lib/chat-queries";
 
-export const Route = createFileRoute("/_authenticated/chat/$threadId")({
+export const Route = createFileRoute("/chat/$threadId")({
   loader: async ({ context, params }) => {
     const [data] = await Promise.all([
       context.queryClient.ensureQueryData(threadQuery(params.threadId)),

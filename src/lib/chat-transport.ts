@@ -1,5 +1,4 @@
 import type { ChatTransport, UIMessageChunk } from "ai";
-import { supabase } from "@/integrations/supabase/client";
 import { chatEventSchema, type ChatMessage, type ChatPart } from "./chat-contract";
 import { dashboardViewSchema, type DashboardView } from "./dashboard-view";
 
@@ -27,13 +26,11 @@ export function createChatTransport(
           .filter((part) => part.type === "text")
           .map((part) => part.text)
           .join("\n") ?? "";
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) throw new Error("Entre na sua conta para conversar.");
       const response = await fetch("/api/chat", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${data.session.access_token}`,
         },
         body: JSON.stringify({ threadId: chatId, text, view: getView() }),
         ...(abortSignal ? { signal: abortSignal } : {}),

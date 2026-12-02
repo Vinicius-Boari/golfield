@@ -9,7 +9,7 @@ import { threadsQuery } from "@/lib/chat-queries";
 import { createChatThread } from "@/lib/chat.functions";
 import { readDashboardView } from "@/lib/chat-transport";
 
-export const Route = createFileRoute("/_authenticated/chat/")({
+export const Route = createFileRoute("/chat/")({
   loader: ({ context }) => context.queryClient.ensureQueryData(threadsQuery),
   head: () => ({
     meta: [

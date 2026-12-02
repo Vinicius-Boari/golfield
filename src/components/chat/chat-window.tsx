@@ -4,16 +4,7 @@ import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
-import {
-  ArrowUpRight,
-  Check,
-  Clipboard,
-  Loader2,
-  LockKeyhole,
-  Save,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { ArrowUpRight, Check, Clipboard, Loader2, Save, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Conversation,
@@ -43,7 +34,6 @@ import {
   ToolOutput,
 } from "@/components/ai-elements/tool";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -59,12 +49,7 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import {
-  getChatAccess,
-  listChatActions,
-  unlockChat,
-  respondChatAction,
-} from "@/lib/chat.functions";
+import { getChatAccess, listChatActions, respondChatAction } from "@/lib/chat.functions";
 import { createChatTransport, readDashboardView } from "@/lib/chat-transport";
 import { dashboardViewSchema, type DashboardView } from "@/lib/dashboard-view";
 import { actionValuesSchema, type ChatMessage, type ChatPart } from "@/lib/chat-contract";
@@ -93,7 +78,6 @@ export function ChatWindow({
   const navigate = useNavigate();
   const textarea = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
-  const [password, setPassword] = useState("");
   const [sheetTitle, setSheetTitle] = useState(
     initialSheet ?? readDashboardView().sheetTitle ?? "",
   );
@@ -111,16 +95,6 @@ export function ChatWindow({
     queryKey: ["sheets"],
     queryFn: () => listSheets(),
     enabled: access.data?.allowed === true,
-  });
-  const unlock = useServerFn(unlockChat);
-  const unlocking = useMutation({
-    mutationFn: () => unlock({ data: { password } }),
-    onSuccess: async () => {
-      setPassword("");
-      await qc.invalidateQueries({ queryKey: ["chat-access"] });
-      textarea.current?.focus();
-    },
-    onError: (e: Error) => toast.error(e.message),
   });
   useEffect(() => {
     if (!sheetTitle && sheets.data?.sheets.length)
@@ -355,36 +329,9 @@ export function ChatWindow({
             </PromptInputFooter>
           </PromptInput>
         ) : (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              unlocking.mutate();
-            }}
-            className="space-y-3 border-t pt-4"
-          >
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <LockKeyhole className="size-4" />
-              Confirmar acesso ao painel
-            </div>
-            <div className="flex gap-2">
-              <Input
-                aria-label="Senha atual do painel"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-              <Button type="submit" disabled={unlocking.isPending}>
-                {unlocking.isPending ? <Loader2 className="animate-spin" /> : <Check />}Confirmar
-              </Button>
-            </div>
-            {access.error && (
-              <p role="alert" className="text-sm text-destructive">
-                {access.error.message}
-              </p>
-            )}
-          </form>
+          <Button variant="outline" onClick={() => navigate({ to: "/" })}>
+            Voltar ao painel
+          </Button>
         )}
       </div>
     </>

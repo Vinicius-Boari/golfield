@@ -1,39 +1,17 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { nextBrasiliaMidnight } from "./chat-contract";
+import { requireDashboardAuth } from "./dashboard-auth";
 
 const threadIdSchema = z.object({ threadId: z.string().uuid() });
 
 export const getChatAccess = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDashboardAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("dashboard_access")
-      .select("expires_at")
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (error) throw new Error("Não foi possível verificar seu acesso.");
-    return { allowed: !!data && Date.parse(data.expires_at) > Date.now() };
-  });
-
-export const unlockChat = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ password: z.string().min(1).max(200) }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { verifyDashboardPassword } = await import("./chat-access.server");
-    if (!(await verifyDashboardPassword(data.password)))
-      throw new Error("Senha do painel incorreta.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
-      .from("dashboard_access")
-      .upsert({ user_id: context.userId, expires_at: nextBrasiliaMidnight().toISOString() });
-    if (error) throw new Error("Não foi possível autorizar o chat. Tente novamente.");
-    return { allowed: true };
+    return { allowed: context.expiresAt > Date.now() };
   });
 
 export const listChatThreads = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDashboardAuth])
   .inputValidator((d) => z.object({ page: z.number().int().min(0).default(0) }).parse(d ?? {}))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
@@ -47,7 +25,7 @@ export const listChatThreads = createServerFn({ method: "GET" })
   });
 
 export const createChatThread = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDashboardAuth])
   .inputValidator((d) => z.object({ sheetTitle: z.string().max(200).nullable() }).parse(d))
   .handler(async ({ data, context }) => {
     const { data: thread, error } = await context.supabase
@@ -60,7 +38,7 @@ export const createChatThread = createServerFn({ method: "POST" })
   });
 
 export const loadChatThread = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDashboardAuth])
   .inputValidator((d) => threadIdSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { loadThread } = await import("./chat.server");
@@ -68,7 +46,7 @@ export const loadChatThread = createServerFn({ method: "GET" })
   });
 
 export const renameChatThread = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDashboardAuth])
   .inputValidator((d) =>
     threadIdSchema.extend({ title: z.string().trim().min(1).max(100) }).parse(d),
   )
@@ -85,7 +63,7 @@ export const renameChatThread = createServerFn({ method: "POST" })
   });
 
 export const deleteChatThread = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDashboardAuth])
   .inputValidator((d) => threadIdSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
@@ -98,7 +76,7 @@ export const deleteChatThread = createServerFn({ method: "POST" })
   });
 
 export const listChatActions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDashboardAuth])
   .inputValidator((d) => threadIdSchema.parse(d))
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
@@ -113,7 +91,7 @@ export const listChatActions = createServerFn({ method: "GET" })
   });
 
 export const respondChatAction = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireDashboardAuth])
   .inputValidator((d) => z.object({ actionId: z.string().uuid(), confirm: z.boolean() }).parse(d))
   .handler(async ({ data, context }) => {
     const { confirmAction } = await import("./chat.server");

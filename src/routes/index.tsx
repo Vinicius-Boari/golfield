@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { validateDashboardLogin } from "@/lib/dashboard-login.functions";
+import { getDashboardSession, validateDashboardLogin } from "@/lib/dashboard-login.functions";
 import { dashboardViewSchema, filterDashboardRows, validOrderRows } from "@/lib/dashboard-view";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState, useRef, useEffect } from "react";
@@ -227,17 +227,10 @@ function DashboardPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checkingLogin, setCheckingLogin] = useState(true);
   useEffect(() => {
-    try {
-      const token = localStorage.getItem("auth_token");
-      const expiry = Number(localStorage.getItem("auth_expiry"));
-      setIsAuthenticated(token === "authorized" && expiry > Date.now());
-      if (expiry <= Date.now()) {
-        localStorage.removeItem("auth_token");
-        localStorage.removeItem("auth_expiry");
-      }
-    } finally {
-      setCheckingLogin(false);
-    }
+    void getDashboardSession()
+      .then((session) => setIsAuthenticated(session.allowed))
+      .catch(() => setIsAuthenticated(false))
+      .finally(() => setCheckingLogin(false));
   }, []);
 
   const sheetsQuery = useQuery({

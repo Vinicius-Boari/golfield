@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { nextBrasiliaMidnight } from "./chat-contract";
 
 export const validateDashboardLogin = createServerFn({ method: "POST" })
   .inputValidator((d) =>
@@ -9,5 +8,12 @@ export const validateDashboardLogin = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { verifyDashboardPassword } = await import("./chat-access.server");
     const allowed = data.username === "golfield" && (await verifyDashboardPassword(data.password));
-    return { allowed, expiresAt: allowed ? nextBrasiliaMidnight().getTime() : 0 };
+    const { startDashboardSession } = await import("./dashboard-session.server");
+    return { allowed, expiresAt: allowed ? await startDashboardSession() : 0 };
   });
+
+export const getDashboardSession = createServerFn({ method: "GET" }).handler(async () => {
+  const { readDashboardSession } = await import("./dashboard-session.server");
+  const session = await readDashboardSession();
+  return { allowed: !!session, expiresAt: session?.expiresAt ?? 0 };
+});
