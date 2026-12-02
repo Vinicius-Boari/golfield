@@ -1,7 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { validateDashboardLogin } from "@/lib/dashboard-login.functions";
+import { dashboardViewSchema, filterDashboardRows, validOrderRows } from "@/lib/dashboard-view";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState, useRef } from "react";
-import html2pdf from "html2pdf.js";
+import { useMemo, useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Bar,
@@ -80,12 +82,16 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Painel de Vendas" },
+      { title: "GolField DashBoard" },
       {
         name: "description",
         content:
-          "Dashboard premium em tempo real conectado ao Google Sheets. KPIs, gráficos dinâmicos e tabela inteligente.",
+          "Painel operacional GolField com pedidos, liberação, notas fiscais e entregas conectado ao Google Sheets.",
       },
+      { property: "og:title", content: "GolField DashBoard" },
+      { property: "og:description", content: "Pedidos, liberação, notas fiscais e entregas no painel GolField." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: DashboardPage,
@@ -109,28 +115,20 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
   const [error, setError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const validate = useServerFn(validateDashboardLogin);
+  const [loggingIn, setLoggingIn] = useState(false);
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (username === "golfield" && password === "631525") {
-      // Get current time in Brasília (UTC-3)
-      const now = new Date();
-      const brasiliaOffset = -3;
-      const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-      const brTime = new Date(utc + (3600000 * brasiliaOffset));
-      
-      // Set expiry to 00:00 of the next day in Brasília
-      const expiry = new Date(brTime);
-      expiry.setHours(24, 0, 0, 0);
-      
-      // Convert back to UTC timestamp for consistent comparison
-      const expiryTimestamp = expiry.getTime() - (3600000 * brasiliaOffset);
-      
+    if (loggingIn) return;
+    setLoggingIn(true); setError("");
+    try {
+      const result = await validate({ data: { username, password } });
+      if (!result.allowed) { setError("Credenciais inválidas"); return; }
       localStorage.setItem("auth_token", "authorized");
-      localStorage.setItem("auth_expiry", expiryTimestamp.toString());
-      onLogin();
-    } else {
-      setError("Credenciais inválidas");
-    }
+      localStorage.setItem("auth_expiry", String(result.expiresAt));
+      setPassword(""); onLogin();
+    } catch { setError("Não foi possível entrar. Tente novamente."); }
+    finally { setLoggingIn(false); }
   };
 
   return (
@@ -195,7 +193,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
             </motion.p>
           )}
 
-          <Button type="submit" className="w-full h-12 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-800 hover:from-cyan-700 hover:to-cyan-900 text-white font-bold shadow-lg shadow-cyan-900/20 transition-all active:scale-95">
+          <Button type="submit" disabled={loggingIn} className="w-full h-12 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-800 hover:from-cyan-700 hover:to-cyan-900 text-white font-bold shadow-lg shadow-cyan-900/20 transition-all active:scale-95">
             Entrar no Painel
           </Button>
         </form>
@@ -205,18 +203,16 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
 }
 
 function DashboardPage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    const token = localStorage.getItem("auth_token");
-    const expiry = localStorage.getItem("auth_expiry");
-    if (token === "authorized" && expiry) {
-      if (new Date().getTime() < parseInt(expiry)) {
-        return true;
-      }
-      localStorage.removeItem("auth_token");
-      localStorage.removeItem("auth_expiry");
-    }
-    return false;
-  });
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [checkingLogin, setCheckingLogin] = useState(true);
+  useEffect(() => {
+    try {
+      const token = localStorage.getItem("auth_token");
+      const expiry = Number(localStorage.getItem("auth_expiry"));
+      setIsAuthenticated(token === "authorized" && expiry > Date.now());
+      if (expiry <= Date.now()) { localStorage.removeItem("auth_token"); localStorage.removeItem("auth_expiry"); }
+    } finally { setCheckingLogin(false); }
+  }, []);
 
   const sheetsQuery = useQuery({
     queryKey: ["sheets"],
@@ -227,14 +223,13 @@ function DashboardPage() {
 
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [extraTabs, setExtraTabs] = useState<string[]>(() => {
+  const [extraTabs, setExtraTabs] = useState<string[]>([]);
+  useEffect(() => {
     try {
-      const v = localStorage.getItem("extra_tabs");
-      return v ? JSON.parse(v) : [];
-    } catch {
-      return [];
-    }
-  });
+      const raw: unknown = JSON.parse(localStorage.getItem("extra_tabs") ?? "[]");
+      if (Array.isArray(raw) && raw.every((value) => typeof value === "string")) setExtraTabs(raw);
+    } catch { /* Ignore invalid saved tab preferences. */ }
+  }, []);
 
   const BASE_TABS = ["ABRIL", "MAIO", "PEDIDOS DE MAIO"];
   const visibleTitles = useMemo(
@@ -268,6 +263,21 @@ function DashboardPage() {
     localStorage.setItem("extra_tabs", JSON.stringify(next));
   };
 
+  useEffect(() => {
+    if (!isAuthenticated || !sheetsQuery.data) return;
+    try {
+      const raw = sessionStorage.getItem("golfield_pending_view");
+      if (!raw) return;
+      const view = dashboardViewSchema.parse(JSON.parse(raw));
+      if (!view.sheetTitle || !sheetsQuery.data.sheets.some((sheet) => sheet.title === view.sheetTitle)) return;
+      setActiveSheet(view.sheetTitle);
+      if (!visibleTitles.includes(view.sheetTitle.toUpperCase().trim())) {
+        const next = [...extraTabs, view.sheetTitle]; setExtraTabs(next); localStorage.setItem("extra_tabs", JSON.stringify(next));
+      }
+    } catch { sessionStorage.removeItem("golfield_pending_view"); }
+  }, [isAuthenticated, sheetsQuery.data, visibleTitles, extraTabs]);
+
+  if (checkingLogin) return <div className="min-h-screen bg-background flex items-center justify-center"><RefreshCw className="size-5 animate-spin" /></div>;
   if (!isAuthenticated) {
     return <LoginPage onLogin={() => setIsAuthenticated(true)} />;
   }
@@ -302,7 +312,7 @@ function DashboardPage() {
                 Erro ao conectar: {(sheetsQuery.error as Error).message}
               </div>
             ) : current ? (
-              <SheetDashboard sheetTitle={current} />
+              <SheetDashboard key={current} sheetTitle={current} />
             ) : (
               <div className="text-muted-foreground text-sm flex items-center gap-2">
                 <RefreshCw className="h-4 w-4 animate-spin" />
@@ -483,6 +493,11 @@ function Sidebar({
         </div>
 
 
+        <div className="px-4 py-3 no-print">
+          <Button asChild variant="ghost" className="w-full h-12 justify-start gap-3 border border-border bg-primary/10 hover:bg-primary/20">
+            <Link to="/chat"><img src="/golfield-assistant.svg" alt="" className="size-7 rounded" /><span className="font-medium">GolField IA</span></Link>
+          </Button>
+        </div>
         <div className="px-6 py-4 border-t text-[11px] text-muted-foreground flex items-center gap-2">
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -605,6 +620,7 @@ function DashboardContent({
       };
 
       try {
+        const { default: html2pdf } = await import("html2pdf.js");
         await html2pdf().set(opt).from(element).save();
       } finally {
         setIsGeneratingPdf(false);
@@ -614,106 +630,20 @@ function DashboardContent({
   };
   
 
-  const validRows = useMemo(() => {
-    const pedidoCol = headers.find((h) => {
-      const low = h.toLowerCase().trim();
-      return (
-        low === "pedido" ||
-        low === "nº pedido" ||
-        low === "nº do pedido" ||
-        low === "numero do pedido" ||
-        low === "código" ||
-        low === "id" ||
-        low === "venda" ||
-        low.startsWith("nº")
-      );
-    });
-
-    if (pedidoCol) {
-      return rows.filter((row) => {
-        const val = (row[pedidoCol] ?? "").trim();
-        // Deve conter pelo menos um dígito para ser considerado um pedido válido
-        return val !== "" && /\d/.test(val);
-      });
-    }
-    return rows;
-  }, [rows, headers]);
-
-  const filtered = useMemo(() => {
-    let r = validRows;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      r = r.filter((row) => Object.values(row).some((v) => v.toLowerCase().includes(q)));
-    }
-    for (const [k, v] of Object.entries(filters)) {
-      if (!v || v === "__all__") continue;
-      if (v === "__has_nf__") {
-        r = r.filter((row) => (row[k] ?? "").trim() !== "");
-        continue;
-      }
-      if (v === "__no_nf__") {
-        r = r.filter((row) => (row[k] ?? "").trim() === "");
-        continue;
-      }
-      r = r.filter((row) => (row[k] ?? "").trim() === v);
-    }
-    
-    // Filtro DATA ENTRADA (Coluna ENVIO DO P)
-    if (dateFromEntrada || dateToEntrada) {
-      const from = dateFromEntrada ? new Date(dateFromEntrada) : null;
-      const to = dateToEntrada ? new Date(dateToEntrada) : null;
-      const headerEntrada = headers.find(h => h.toUpperCase().trim() === "ENVIO DO P");
-      if (headerEntrada) {
-        r = r.filter((row) => {
-          const d = parseDate(row[headerEntrada] ?? "");
-          if (!d) return false;
-          if (from && d < from) return false;
-          if (to && d > to) return false;
-          return true;
-        });
-      }
-    }
-
-    // Filtro DATA SAIDA (Coluna DATA SAIDA)
-    if (dateFromSaida || dateToSaida) {
-      const from = dateFromSaida ? new Date(dateFromSaida) : null;
-      const to = dateToSaida ? new Date(dateToSaida) : null;
-      const headerSaida = headers.find(h => h.toUpperCase().trim() === "DATA SAIDA");
-      if (headerSaida) {
-        r = r.filter((row) => {
-          const d = parseDate(row[headerSaida] ?? "");
-          if (!d) return false;
-          if (from && d < from) return false;
-          if (to && d > to) return false;
-          return true;
-        });
-      }
-    }
-    if (sortKey) {
-      const numeric = cols.numericCols.includes(sortKey);
-      const dateCol = cols.dateCols.includes(sortKey);
-      r = [...r].sort((a, b) => {
-        const av = a[sortKey] ?? "";
-        const bv = b[sortKey] ?? "";
-        let cmp = 0;
-        if (numeric) cmp = toNumber(av) - toNumber(bv);
-        else if (dateCol) {
-          const ad = parseDate(av)?.getTime() ?? 0;
-          const bd = parseDate(bv)?.getTime() ?? 0;
-          cmp = ad - bd;
-        } else cmp = av.localeCompare(bv);
-        return sortDir === "asc" ? cmp : -cmp;
-      });
-    }
-
-    if (showOnlyEnvio) {
-      const envioCol = headers.find((h) => /envio|despacho/i.test(h));
-      if (envioCol) {
-        r = r.filter((row) => (row[envioCol] ?? "").trim() !== "");
-      }
-    }
-    return r;
-  }, [validRows, search, filters, dateFromEntrada, dateToEntrada, dateFromSaida, dateToSaida, sortKey, sortDir, cols, showOnlyEnvio, headers]);
+  const validRows = useMemo(() => validOrderRows(headers, rows), [headers, rows]);
+  const view = useMemo(() => dashboardViewSchema.parse({ sheetTitle, search, filters, dateFromEntrada, dateToEntrada, dateFromSaida, dateToSaida, sortKey, sortDir, showOnlyEnvio, page }), [sheetTitle, search, filters, dateFromEntrada, dateToEntrada, dateFromSaida, dateToSaida, sortKey, sortDir, showOnlyEnvio, page]);
+  const filtered = useMemo(() => filterDashboardRows(headers, rows, view), [headers, rows, view]);
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("golfield_pending_view");
+      if (!raw) return;
+      const pending = dashboardViewSchema.parse(JSON.parse(raw));
+      if (pending.sheetTitle !== sheetTitle) return;
+      setSearch(pending.search); setFilters(pending.filters); setDateFromEntrada(pending.dateFromEntrada); setDateToEntrada(pending.dateToEntrada); setDateFromSaida(pending.dateFromSaida); setDateToSaida(pending.dateToSaida); setSortKey(pending.sortKey); setSortDir(pending.sortDir); setShowOnlyEnvio(pending.showOnlyEnvio); setPage(pending.page);
+      sessionStorage.removeItem("golfield_pending_view");
+    } catch { sessionStorage.removeItem("golfield_pending_view"); }
+  }, [sheetTitle]);
+  useEffect(() => { sessionStorage.setItem("golfield_dashboard_view", JSON.stringify(view)); }, [view]);
 
   // KPIs
   const totalRecords = filtered.length;

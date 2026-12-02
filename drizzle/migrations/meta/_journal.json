@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796214511986,
+      "tag": "0000_create_ai_chat_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796214632856,
+      "tag": "0001_serialize_chat_runs",
+      "breakpoints": true
+    }
+  ]
+}

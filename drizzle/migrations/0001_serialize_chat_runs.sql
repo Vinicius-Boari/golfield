@@ -1,0 +1,1 @@
+ALTER TABLE public.chat_threads ADD COLUMN active_run_id uuid;

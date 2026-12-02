@@ -9,6 +9,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { Toaster } from "@/components/ui/sonner";
+import { AccountProvider } from "@/components/account-provider";
 
 import appCss from "../styles.css?url";
 
@@ -84,8 +85,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:site", content: "@Lovable" },
       { name: "twitter:title", content: "GolField DashBoard" },
       { name: "twitter:description", content: "Pedidos" },
-      { property: "og:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b01603e2-f2a7-433d-bb70-3e59e3e0d318/id-preview-4032137f--de0b988d-c0ca-4dfe-9c66-311ad2414c07.lovable.app-1779726883904.png" },
-      { name: "twitter:image", content: "https://pub-bb2e103a32db4e198524a2e9ed8f35b4.r2.dev/b01603e2-f2a7-433d-bb70-3e59e3e0d318/id-preview-4032137f--de0b988d-c0ca-4dfe-9c66-311ad2414c07.lovable.app-1779726883904.png" },
     ],
     links: [
       {
@@ -102,7 +101,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="pt-BR">
       <head>
         <HeadContent />
       </head>
@@ -119,8 +118,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
-      <Toaster richColors position="top-right" />
+      <AccountProvider>
+        <Outlet />
+        <Toaster richColors position="top-right" />
+      </AccountProvider>
     </QueryClientProvider>
   );
 }

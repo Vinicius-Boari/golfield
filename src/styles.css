@@ -1,3 +1,7 @@
+@import "tailwindcss" source(none);
+@import "tw-animate-css";
+@source "../src";
+
 #lovable-badge {
   display: none !important;
 }
@@ -146,9 +150,6 @@
   border-bottom: 1px solid #000 !important;
 }
 
-@import "tailwindcss" source(none);
-@source "../src";
-@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -167,6 +168,11 @@
  */
 
 @theme inline {
+  --color-chat-surface: var(--chat-surface);
+  --color-chat-foreground: var(--chat-foreground);
+  --color-chat-panel: var(--chat-panel);
+  --color-chat-user: var(--chat-user);
+  --color-chat-user-foreground: var(--chat-user-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -210,6 +216,14 @@
 }
 
 :root {
+  --chat-surface: oklch(0.99 0.002 180);
+  --chat-foreground: oklch(0.23 0.008 180);
+  --chat-panel: oklch(0.965 0.003 180);
+  --chat-user: oklch(0.40 0.075 200);
+  --chat-user-foreground: oklch(0.99 0.002 180);
+  --google-signin-background: #FFFFFF;
+  --google-signin-border: #747775;
+  --google-signin-foreground: #1F1F1F;
   --radius: 0.625rem;
   --background: oklch(0.25 0.08 200);
   --foreground: oklch(0.98 0.01 200);
@@ -246,6 +260,14 @@
 }
 
 .dark {
+  --chat-surface: oklch(0.18 0.004 180);
+  --chat-foreground: oklch(0.94 0.003 180);
+  --chat-panel: oklch(0.15 0.004 180);
+  --chat-user: oklch(0.40 0.075 200);
+  --chat-user-foreground: oklch(0.99 0.002 180);
+  --google-signin-background: #131314;
+  --google-signin-border: #8E918F;
+  --google-signin-foreground: #E3E3E3;
   --background: oklch(0.15 0.06 200);
   --foreground: oklch(0.98 0.01 200);
   --card: oklch(0.208 0.042 265.755);
@@ -316,4 +338,13 @@
       radial-gradient(circle at 15% 0%, color-mix(in oklab, oklch(0.35 0.15 200) 30%, transparent), transparent 50%),
       radial-gradient(circle at 85% 10%, color-mix(in oklab, oklch(0.2 0.1 200) 25%, transparent), transparent 60%);
   }
+}
+
+.google-signin {
+  background: var(--google-signin-background);
+  border-color: var(--google-signin-border);
+  color: var(--google-signin-foreground);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin, .animate-ping { animation: none; }
 }
