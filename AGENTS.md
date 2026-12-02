@@ -4,6 +4,7 @@
 - Chat conversations use route-derived thread IDs and owner-scoped Cloud tables; persist complete UI message parts and send every saved turn to the model.
 - AI spreadsheet access requires the server-verified dashboard session; proposed writes are stored and committed only after human confirmation with conflict checks.
 - Use the AI Gateway SDK Responses stream and AI Elements for chat; keep model calls and credentials inside server handlers.
+- Chat tool execution details are intentionally hidden at the user's request; retain AI Elements for answers/loading and explicit write-review controls so presentation does not bypass confirmation.
 - Enforce inference billing authorization on the server before acquiring conversation locks, saving turns or invoking models; fail closed while a required provider authorization is unavailable to prevent unapproved charges.
 - ChatGPT plan usage uses OpenAI's documented Sign in with ChatGPT dynamic-client flow (PKCE, 127.0.0.1 loopback callback pasted back by the user) from the dashboard Settings dialog; tokens are encrypted server-side per dashboard principal and inference goes only to api.openai.com/v1/responses with store=false, stream=true and namespaced function tools, because hosted redirect URIs are not allowed for this client type.
 - Dashboard and chat reuse the same filtering logic and session-scoped view description so AI queries reflect the selected sheet and filters without trusting client-supplied records.

@@ -1,5 +1,11 @@
 # Chat de IA no GolField
 
+- [ ] Adicionar Relatórios no painel e chat, com instruções, meses, frequência personalizada, ativação, edição, exclusão e histórico.
+- [ ] Executar relatórios ativos automaticamente nos horários escolhidos, com proteção contra duplicidade, falhas e cobrança não autorizada.
+- [ ] Verificar cadastro, histórico e execução de um relatório real.
+
+- [x] Ocultar blocos técnicos de consulta ao concluir ou falhar, mantendo apenas a resposta e os controles necessários para confirmar alterações — pergunta real e histórico recarregado verificados.
+
 - [x] Exigir consulta de todos os meses marcados em cada pergunta e bloquear ações fora da seleção — pergunta real consultou os quatro meses.
 - [x] Contar e exibir apenas pedidos identificados em Col 1 ou Pedido/Pedidos, com título Pedido junto a Editar — painel e testes verificados.
 - [x] Mostrar somente Pensando… enquanto a IA trabalha e exibir o resultado ou erro apenas ao terminar — pergunta real verificada.

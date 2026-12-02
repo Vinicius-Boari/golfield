@@ -36,13 +36,6 @@ import {
   PromptInputSubmit,
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
-import {
-  Tool,
-  ToolHeader,
-  ToolContent,
-  ToolInput,
-  ToolOutput,
-} from "@/components/ai-elements/tool";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,13 +54,6 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { listSheets } from "@/lib/sheets.functions";
 
-const toolTitles: Record<string, string> = {
-  read_sheet: "Consultar planilha",
-  find_order: "Localizar pedido",
-  filter_orders: "Filtrar pedidos",
-  prepare_record: "Preparar alteração",
-  sync_sheet: "Sincronizar planilha",
-};
 type Action = Awaited<ReturnType<typeof listChatActions>>[number];
 
 export function ChatWindow({
@@ -189,6 +175,13 @@ export function ChatWindow({
           {messages
             .filter(
               (message) =>
+                message.parts.some(
+                  (part) =>
+                    (part.type === "text" && part.text.trim() !== "") ||
+                    (part.type === "dynamic-tool" &&
+                      part.state === "output-available" &&
+                      (part.output.actionId || part.output.view)),
+                ) &&
                 !(
                   busy &&
                   message.role === "assistant" &&
@@ -216,31 +209,9 @@ export function ChatWindow({
                       >
                         {part.text}
                       </MessageResponse>
-                    ) : (
+                    ) : part.state === "output-available" &&
+                      (part.output.actionId || part.output.view) ? (
                       <div key={part.toolCallId} className="w-full min-w-0">
-                        <Tool defaultOpen={false}>
-                          <ToolHeader
-                            type="dynamic-tool"
-                            toolName={part.toolName}
-                            state={part.state}
-                            title={toolTitles[part.toolName] ?? "Ação no painel"}
-                          />
-                          <ToolContent>
-                            <ToolInput input={part.input} />
-                            {part.state !== "input-available" && (
-                              <ToolOutput
-                                output={
-                                  part.state === "output-available" ? (
-                                    <p className="p-3 text-sm">{part.output.text}</p>
-                                  ) : undefined
-                                }
-                                errorText={
-                                  part.state === "output-error" ? part.errorText : undefined
-                                }
-                              />
-                            )}
-                          </ToolContent>
-                        </Tool>
                         {part.state === "output-available" && part.output.actionId && (
                           <ActionReview
                             action={actions.data?.find(
@@ -267,7 +238,7 @@ export function ChatWindow({
                           </Button>
                         )}
                       </div>
-                    ),
+                    ) : null,
                   )}
                 </MessageContent>
                 {message.role === "assistant" &&
