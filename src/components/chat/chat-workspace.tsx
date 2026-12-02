@@ -41,6 +41,7 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { ReportNotification } from "@/components/report-notification";
 
 type Thread = Awaited<ReturnType<typeof listChatThreads>>[number];
 export function ChatWorkspace({ threadId, children }: { threadId?: string; children: ReactNode }) {
@@ -135,6 +136,7 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
             <Link to="/reports">
               <FileText />
               Relatório
+              <ReportNotification />
             </Link>
           </Button>
           <Button variant="ghost" className="w-full justify-start" asChild>

@@ -3,7 +3,6 @@ import { fetchSheet, fetchSheets } from "./sheets.server";
 import { validOrderRows, dashboardMetrics } from "./dashboard-view";
 import { selectedSheetScope, readSelectedSheets } from "./chat-sheet-scope";
 import { nextReportTime } from "./report-schedule";
-import { DASHBOARD_OWNER_ID } from "./dashboard-session";
 import type { Database } from "@/integrations/supabase/types";
 export type Report = Database["public"]["Tables"]["ai_reports"]["Row"];
 async function db() {
@@ -110,7 +109,7 @@ export async function generateReport(report: Report, scheduledFor: string) {
       .eq("user_id", report.user_id);
   }
 }
-export async function processDueReports() {
+export async function processDueReports(userId: string, reportId?: string) {
   const client = await db();
   const now = new Date().toISOString();
   const { data: expired } = await client
@@ -136,16 +135,23 @@ export async function processDueReports() {
       })
       .eq("id", run.report_id);
   }
-  const { data: report } = await client
+  const { data: busy } = await client
+    .from("ai_report_runs")
+    .select("id")
+    .eq("status", "running")
+    .limit(1)
+    .maybeSingle();
+  if (busy) return;
+  let dueQuery = client
     .from("ai_reports")
     .select("*")
-    .eq("user_id", DASHBOARD_OWNER_ID)
+    .eq("user_id", userId)
     .eq("active", true)
     .is("pause_reason", null)
     .lte("next_run_at", now)
-    .order("next_run_at")
-    .limit(1)
-    .maybeSingle();
+    .order("next_run_at");
+  if (reportId) dueQuery = dueQuery.eq("id", reportId);
+  const { data: report } = await dueQuery.limit(1).maybeSingle();
   if (!report || !report.next_run_at) return;
   try {
     await getChatgptAccess(report.user_id);
@@ -166,9 +172,21 @@ export async function processDueReports() {
         ? "weekly"
         : report.frequency === "daily"
           ? "daily"
-          : report.frequency === "hourly"
-            ? "hourly"
-            : "custom",
+          : report.frequency === "monthly"
+            ? "monthly"
+            : report.frequency === "hourly"
+              ? "hourly"
+              : "custom",
+    interval_unit:
+      report.interval_unit === "minutes"
+        ? "minutes"
+        : report.interval_unit === "days"
+          ? "days"
+          : report.interval_unit === "weeks"
+            ? "weeks"
+            : report.interval_unit === "months"
+              ? "months"
+              : "hours",
   });
   const { data: locked, error } = await client
     .from("ai_reports")

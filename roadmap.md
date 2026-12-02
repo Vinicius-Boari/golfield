@@ -1,8 +1,10 @@
 # Chat de IA no GolField
 
-- [ ] Adicionar o botão Relatório logo abaixo de Nova conversa, com instruções, meses, frequência personalizada, ativação, edição, exclusão e histórico.
-- [ ] Remover a dependência do Inngest e executar relatórios pelo agendamento interno com horários e intervalos em minutos, horas, dias, semanas ou meses, sem duplicar inferência.
-- [ ] Verificar cadastro, histórico e execução de um relatório real.
+- [x] Adicionar o botão Relatório logo abaixo de Nova conversa, com instruções, meses, frequência personalizada, ativação, edição, exclusão e histórico.
+- [x] Executar relatórios com navegador fechado no horário ou intervalo cadastrado, sem Inngest, conferindo horários internamente a cada minuto conforme autorizado — agendador real gerou resultado sem janela aberta.
+- [x] Adicionar Relatórios Gerados e avisos de não visualizados no botão Relatório e no botão Relatórios Gerados — visualização registrada e aviso atualizado.
+- [x] Confirmar resultados compartilhados entre navegadores pelo acesso único do painel, sem computador aberto — resultado lido em navegador novo.
+- [x] Verificar cadastro, histórico e execução de um relatório real — testes temporários excluídos após verificação.
 
 - [x] Ocultar blocos técnicos de consulta ao concluir ou falhar, mantendo apenas a resposta e os controles necessários para confirmar alterações — pergunta real e histórico recarregado verificados.
 

@@ -86,3 +86,49 @@ export const runReportNow = createServerFn({ method: "POST" })
     await (await import("./reports.server")).generateReport(report, new Date().toISOString());
     return { ok: true };
   });
+export const runScheduledReport = createServerFn({ method: "POST" })
+  .middleware([requireDashboardAuth])
+  .inputValidator((d) => idSchema.parse(d))
+  .handler(async ({ context, data }) => {
+    const { processDueReports } = await import("./reports.server");
+    await processDueReports(context.userId, data.id);
+    return { ok: true };
+  });
+export const generatedReports = createServerFn({ method: "GET" })
+  .middleware([requireDashboardAuth])
+  .inputValidator((d) => z.object({ page: z.number().int().min(0).default(0) }).parse(d ?? {}))
+  .handler(async ({ context, data }) => {
+    const { data: rows, error } = await context.supabase
+      .from("ai_report_runs")
+      .select("*,ai_reports(title)")
+      .eq("user_id", context.userId)
+      .neq("status", "running")
+      .order("created_at", { ascending: false })
+      .range(data.page * 20, data.page * 20 + 19);
+    if (error) throw new Error("Não foi possível carregar os relatórios gerados.");
+    return rows ?? [];
+  });
+export const unreadReports = createServerFn({ method: "GET" })
+  .middleware([requireDashboardAuth])
+  .handler(async ({ context }) => {
+    const { count, error } = await context.supabase
+      .from("ai_report_runs")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", context.userId)
+      .neq("status", "running")
+      .is("viewed_at", null);
+    if (error) throw new Error("Não foi possível conferir novos relatórios.");
+    return count ?? 0;
+  });
+export const markReportViewed = createServerFn({ method: "POST" })
+  .middleware([requireDashboardAuth])
+  .inputValidator((d) => idSchema.parse(d))
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase
+      .from("ai_report_runs")
+      .update({ viewed_at: new Date().toISOString() })
+      .eq("id", data.id)
+      .eq("user_id", context.userId);
+    if (error) throw new Error("Não foi possível registrar a visualização.");
+    return { ok: true };
+  });

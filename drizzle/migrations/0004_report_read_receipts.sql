@@ -1,0 +1,1 @@
+ALTER TABLE public.ai_report_runs ADD COLUMN viewed_at timestamptz;

@@ -26,6 +26,7 @@ export type Database = {
           scheduled_for: string
           status: string
           user_id: string
+          viewed_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -39,6 +40,7 @@ export type Database = {
           scheduled_for?: string
           status?: string
           user_id: string
+          viewed_at?: string | null
         }
         Update: {
           completed_at?: string | null
@@ -51,6 +53,7 @@ export type Database = {
           scheduled_for?: string
           status?: string
           user_id?: string
+          viewed_at?: string | null
         }
         Relationships: [
           {
@@ -70,6 +73,9 @@ export type Database = {
           id: string
           instruction: string
           interval_hours: number
+          interval_unit: string
+          interval_value: number
+          month_day: number
           next_run_at: string | null
           pause_reason: string | null
           sheets: string[]
@@ -88,6 +94,9 @@ export type Database = {
           id?: string
           instruction: string
           interval_hours?: number
+          interval_unit?: string
+          interval_value?: number
+          month_day?: number
           next_run_at?: string | null
           pause_reason?: string | null
           sheets: string[]
@@ -105,6 +114,9 @@ export type Database = {
           id?: string
           instruction?: string
           interval_hours?: number
+          interval_unit?: string
+          interval_value?: number
+          month_day?: number
           next_run_at?: string | null
           pause_reason?: string | null
           sheets?: string[]

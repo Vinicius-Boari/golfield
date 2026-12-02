@@ -22,6 +22,20 @@
       "when": 1796233199990,
       "tag": "0002_create_ai_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796233646858,
+      "tag": "0003_report_custom_intervals",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796233877947,
+      "tag": "0004_report_read_receipts",
+      "breakpoints": true
     }
   ]
 }

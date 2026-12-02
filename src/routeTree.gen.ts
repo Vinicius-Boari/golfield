@@ -16,7 +16,7 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
-import { Route as ApiPublicInngestRouteImport } from './routes/api/public/inngest'
+import { Route as ApiPublicReportsTickRouteImport } from './routes/api/public/reports-tick'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -53,9 +53,9 @@ const ChatThreadIdRoute = ChatThreadIdRouteImport.update({
   path: '/$threadId',
   getParentRoute: () => ChatRouteRoute,
 } as any)
-const ApiPublicInngestRoute = ApiPublicInngestRouteImport.update({
-  id: '/api/public/inngest',
-  path: '/api/public/inngest',
+const ApiPublicReportsTickRoute = ApiPublicReportsTickRouteImport.update({
+  id: '/api/public/reports-tick',
+  path: '/api/public/reports-tick',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -67,7 +67,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
-  '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/api/public/reports-tick': typeof ApiPublicReportsTickRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -76,7 +76,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat': typeof ChatIndexRoute
-  '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/api/public/reports-tick': typeof ApiPublicReportsTickRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -87,7 +87,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
-  '/api/public/inngest': typeof ApiPublicInngestRoute
+  '/api/public/reports-tick': typeof ApiPublicReportsTickRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -99,7 +99,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/chat/$threadId'
     | '/chat/'
-    | '/api/public/inngest'
+    | '/api/public/reports-tick'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -108,7 +108,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/chat/$threadId'
     | '/chat'
-    | '/api/public/inngest'
+    | '/api/public/reports-tick'
   id:
     | '__root__'
     | '/'
@@ -118,7 +118,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/chat/$threadId'
     | '/chat/'
-    | '/api/public/inngest'
+    | '/api/public/reports-tick'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -127,7 +127,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   ReportsRoute: typeof ReportsRoute
   ApiChatRoute: typeof ApiChatRoute
-  ApiPublicInngestRoute: typeof ApiPublicInngestRoute
+  ApiPublicReportsTickRoute: typeof ApiPublicReportsTickRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -181,11 +181,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatThreadIdRouteImport
       parentRoute: typeof ChatRouteRoute
     }
-    '/api/public/inngest': {
-      id: '/api/public/inngest'
-      path: '/api/public/inngest'
-      fullPath: '/api/public/inngest'
-      preLoaderRoute: typeof ApiPublicInngestRouteImport
+    '/api/public/reports-tick': {
+      id: '/api/public/reports-tick'
+      path: '/api/public/reports-tick'
+      fullPath: '/api/public/reports-tick'
+      preLoaderRoute: typeof ApiPublicReportsTickRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -211,7 +211,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   ReportsRoute: ReportsRoute,
   ApiChatRoute: ApiChatRoute,
-  ApiPublicInngestRoute: ApiPublicInngestRoute,
+  ApiPublicReportsTickRoute: ApiPublicReportsTickRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
