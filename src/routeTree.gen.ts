@@ -12,11 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChatRouteRouteImport } from './routes/chat/route'
-import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
-import { Route as ApiPublicReportsTickRouteImport } from './routes/api/public/reports-tick'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -31,11 +29,6 @@ const AuthRoute = AuthRouteImport.update({
 const ChatRouteRoute = ChatRouteRouteImport.update({
   id: '/chat',
   path: '/chat',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ReportsRoute = ReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiChatRoute = ApiChatRouteImport.update({
@@ -53,81 +46,52 @@ const ChatThreadIdRoute = ChatThreadIdRouteImport.update({
   path: '/$threadId',
   getParentRoute: () => ChatRouteRoute,
 } as any)
-const ApiPublicReportsTickRoute = ApiPublicReportsTickRouteImport.update({
-  id: '/api/public/reports-tick',
-  path: '/api/public/reports-tick',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/chat': typeof ChatRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/reports': typeof ReportsRoute
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
-  '/api/public/reports-tick': typeof ApiPublicReportsTickRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/reports': typeof ReportsRoute
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat': typeof ChatIndexRoute
-  '/api/public/reports-tick': typeof ApiPublicReportsTickRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/chat': typeof ChatRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/reports': typeof ReportsRoute
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
-  '/api/public/reports-tick': typeof ApiPublicReportsTickRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    | '/'
-    | '/chat'
-    | '/auth'
-    | '/reports'
-    | '/api/chat'
-    | '/chat/$threadId'
-    | '/chat/'
-    | '/api/public/reports-tick'
+    '/' | '/chat' | '/auth' | '/api/chat' | '/chat/$threadId' | '/chat/'
   fileRoutesByTo: FileRoutesByTo
-  to:
-    | '/'
-    | '/auth'
-    | '/reports'
-    | '/api/chat'
-    | '/chat/$threadId'
-    | '/chat'
-    | '/api/public/reports-tick'
+  to: '/' | '/auth' | '/api/chat' | '/chat/$threadId' | '/chat'
   id:
     | '__root__'
     | '/'
     | '/chat'
     | '/auth'
-    | '/reports'
     | '/api/chat'
     | '/chat/$threadId'
     | '/chat/'
-    | '/api/public/reports-tick'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ChatRouteRoute: typeof ChatRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
-  ReportsRoute: typeof ReportsRoute
   ApiChatRoute: typeof ApiChatRoute
-  ApiPublicReportsTickRoute: typeof ApiPublicReportsTickRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -153,13 +117,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/reports': {
-      id: '/reports'
-      path: '/reports'
-      fullPath: '/reports'
-      preLoaderRoute: typeof ReportsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/chat': {
       id: '/api/chat'
       path: '/api/chat'
@@ -180,13 +137,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/chat/$threadId'
       preLoaderRoute: typeof ChatThreadIdRouteImport
       parentRoute: typeof ChatRouteRoute
-    }
-    '/api/public/reports-tick': {
-      id: '/api/public/reports-tick'
-      path: '/api/public/reports-tick'
-      fullPath: '/api/public/reports-tick'
-      preLoaderRoute: typeof ApiPublicReportsTickRouteImport
-      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -209,9 +159,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ChatRouteRoute: ChatRouteRouteWithChildren,
   AuthRoute: AuthRoute,
-  ReportsRoute: ReportsRoute,
   ApiChatRoute: ApiChatRoute,
-  ApiPublicReportsTickRoute: ApiPublicReportsTickRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

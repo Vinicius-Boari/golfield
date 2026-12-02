@@ -4,7 +4,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
-  FileText,
   Check,
   Loader2,
   Menu,
@@ -41,7 +40,6 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { ReportNotification } from "@/components/report-notification";
 
 type Thread = Awaited<ReturnType<typeof listChatThreads>>[number];
 export function ChatWorkspace({ threadId, children }: { threadId?: string; children: ReactNode }) {
@@ -131,13 +129,6 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
             disabled={creation.isPending}
           >
             {creation.isPending ? <Loader2 className="animate-spin" /> : <Plus />}Nova conversa
-          </Button>
-          <Button variant="ghost" className="w-full justify-start" asChild>
-            <Link to="/reports">
-              <FileText />
-              Relatório
-              <ReportNotification />
-            </Link>
           </Button>
           <Button variant="ghost" className="w-full justify-start" asChild>
             <Link to="/">
