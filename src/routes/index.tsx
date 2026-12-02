@@ -1367,9 +1367,9 @@ function AddRecordButton({
             }}
             className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2"
           >
-            {headers.map((h) => (
+            {headers.map((h, index) => (
               <div key={h} className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{h}</label>
+                <label className="text-xs font-medium text-muted-foreground">{index === 0 ? "Pedido" : h}</label>
                 <Input
                   value={values[h] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [h]: e.target.value }))}
@@ -1476,9 +1476,9 @@ function EditRecordButton({
             }}
             className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2"
           >
-            {headers.map((h) => (
+            {headers.map((h, index) => (
               <div key={h} className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{h}</label>
+                <label className="text-xs font-medium text-muted-foreground">{index === 0 ? "Pedido" : h}</label>
                 <Input
                   value={values[h] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [h]: e.target.value }))}
