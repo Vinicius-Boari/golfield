@@ -1,6 +1,6 @@
 # Chat de IA no GolField
 
-- [ ] Adicionar Relatórios no painel e chat, com instruções, meses, frequência personalizada, ativação, edição, exclusão e histórico.
+- [ ] Adicionar o botão Relatório logo abaixo de Nova conversa, com instruções, meses, frequência personalizada, ativação, edição, exclusão e histórico.
 - [ ] Executar relatórios ativos automaticamente nos horários escolhidos, com proteção contra duplicidade, falhas e cobrança não autorizada.
 - [ ] Verificar cadastro, histórico e execução de um relatório real.
 
