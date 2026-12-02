@@ -48,8 +48,8 @@ function ChatHome() {
         <img src="/golfield-assistant.svg" alt="" className="size-16" />
         <h1 className="text-3xl font-semibold">GolField IA</h1>
         <p role="status" className="max-w-lg text-center text-sm text-muted-foreground">
-          As respostas usam as cotas da sua conta ChatGPT. Se ainda não conectou, abra
-          Configurações no painel e clique em Continuar com ChatGPT.
+          A GolField IA responde com base nos dados do seu painel. Para ativar as
+          respostas, abra Configurações no painel e conclua a conexão da sua conta.
         </p>
         <Button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
           {mutation.isPending ? <Loader2 className="animate-spin" /> : <Plus />}Nova conversa

@@ -3,7 +3,7 @@
 export const CHATGPT_PLAN_SCOPE = "chatgpt.tokens.use.direct";
 
 export const PAUSED_MESSAGE =
-  "Respostas pausadas: conecte sua conta ChatGPT em Configurações para usar as cotas da sua assinatura. Nenhum crédito Lovable ou API paga é usado.";
+  "Respostas pausadas: a GolField IA ainda não tem uma conta conectada. Abra Configurações no painel e conclua a conexão para liberar as respostas.";
 
 export type ChatgptPlanGrant = { hasTokens: boolean; scopes: readonly string[] } | null;
 

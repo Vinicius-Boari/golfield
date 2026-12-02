@@ -301,7 +301,7 @@ export async function getChatgptAccess(userId: string): Promise<ChatgptAccess> {
     });
     if (!res.ok) {
       console.error("ChatGPT refresh failed", res.status);
-      throw new Error("Sua conexão com o ChatGPT expirou. Conecte novamente em Configurações.");
+      throw new Error("Sua conexão com a IA expirou. Conecte novamente em Configurações.");
     }
     const tokens = (await res.json()) as TokenResponse;
     accessToken = tokens.access_token;
@@ -319,7 +319,7 @@ export async function getChatgptAccess(userId: string): Promise<ChatgptAccess> {
   let model = row!.model;
   if (!model || !/luna/i.test(model)) {
     model = (await pickModel(accessToken)) ?? model;
-    if (!model) throw new Error("Nenhum modelo disponível na sua conta ChatGPT.");
+    if (!model) throw new Error("Nenhum modelo disponível na sua conta conectada.");
     await (await db()).from("chatgpt_connections").update({ model }).eq("user_id", userId);
   }
   return { accessToken, model };
@@ -351,12 +351,12 @@ export async function* streamChatgptResponse(
     throw new ChatgptResponseError(
       res.status,
       res.status === 401
-        ? "Sua conexão com o ChatGPT expirou. Conecte novamente em Configurações."
+        ? "Sua conexão com a IA expirou. Conecte novamente em Configurações."
         : res.status === 429
-          ? "As cotas do seu ChatGPT atingiram o limite no momento. Tente mais tarde."
+          ? "O limite de uso da sua conta foi atingido agora. Tente mais tarde."
           : res.status === 403
-            ? "A OpenAI não liberou o uso das cotas da sua conta para o GolField."
-            : "O ChatGPT não conseguiu responder agora. Seu pedido foi salvo.",
+            ? "A conexão da sua conta ainda não está liberada para o GolField."
+            : "A GolField IA não conseguiu responder agora. Seu pedido foi salvo.",
     );
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
