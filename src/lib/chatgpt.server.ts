@@ -238,7 +238,10 @@ async function pickModel(accessToken: string) {
   const res = await fetch(`${RESOURCE}/models`, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!res.ok) return null;
   const body = (await res.json()) as { models?: { slug: string; visibility?: string }[] };
-  return body.models?.find((m) => m.visibility === "list")?.slug ?? body.models?.[0]?.slug ?? null;
+  const models = body.models ?? [];
+  // Preferred model chosen by the user: GPT-6.0 Luna.
+  const preferred = models.find((m) => /luna/i.test(m.slug) && /6(\.0)?/.test(m.slug));
+  return preferred?.slug ?? models.find((m) => m.visibility === "list")?.slug ?? models[0]?.slug ?? null;
 }
 
 export async function disconnectChatgpt(userId: string) {
@@ -314,8 +317,8 @@ export async function getChatgptAccess(userId: string): Promise<ChatgptAccess> {
       .eq("user_id", userId);
   }
   let model = row!.model;
-  if (!model) {
-    model = await pickModel(accessToken);
+  if (!model || !/luna/i.test(model)) {
+    model = (await pickModel(accessToken)) ?? model;
     if (!model) throw new Error("Nenhum modelo disponível na sua conta ChatGPT.");
     await (await db()).from("chatgpt_connections").update({ model }).eq("user_id", userId);
   }
