@@ -14,6 +14,109 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_report_runs: {
+        Row: {
+          completed_at: string | null
+          created_at: string
+          error: string | null
+          id: string
+          lease_expires_at: string
+          report_id: string
+          result: string
+          scheduled_for: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          lease_expires_at?: string
+          report_id: string
+          result?: string
+          scheduled_for?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          created_at?: string
+          error?: string | null
+          id?: string
+          lease_expires_at?: string
+          report_id?: string
+          result?: string
+          scheduled_for?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_report_runs_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "ai_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ai_reports: {
+        Row: {
+          active: boolean
+          created_at: string
+          frequency: string
+          id: string
+          instruction: string
+          interval_hours: number
+          next_run_at: string | null
+          pause_reason: string | null
+          sheets: string[]
+          time_of_day: string
+          timezone: string
+          title: string
+          updated_at: string
+          user_id: string
+          weekday: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          frequency?: string
+          id?: string
+          instruction: string
+          interval_hours?: number
+          next_run_at?: string | null
+          pause_reason?: string | null
+          sheets: string[]
+          time_of_day?: string
+          timezone?: string
+          title: string
+          updated_at?: string
+          user_id: string
+          weekday?: number
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          frequency?: string
+          id?: string
+          instruction?: string
+          interval_hours?: number
+          next_run_at?: string | null
+          pause_reason?: string | null
+          sheets?: string[]
+          time_of_day?: string
+          timezone?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          weekday?: number
+        }
+        Relationships: []
+      }
       chat_actions: {
         Row: {
           before_values: Json | null

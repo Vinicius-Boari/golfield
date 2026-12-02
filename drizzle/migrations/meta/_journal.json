@@ -15,6 +15,13 @@
       "when": 1796214632856,
       "tag": "0001_serialize_chat_runs",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796233199990,
+      "tag": "0002_create_ai_reports",
+      "breakpoints": true
     }
   ]
 }

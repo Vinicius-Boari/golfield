@@ -1,7 +1,7 @@
 # Chat de IA no GolField
 
 - [ ] Adicionar o botão Relatório logo abaixo de Nova conversa, com instruções, meses, frequência personalizada, ativação, edição, exclusão e histórico.
-- [ ] Executar relatórios ativos automaticamente nos horários escolhidos, com proteção contra duplicidade, falhas e cobrança não autorizada.
+- [ ] Conectar o Inngest criado pela usuária e executar relatórios ativos nos horários escolhidos, com proteção contra duplicidade, falhas e cobrança não autorizada.
 - [ ] Verificar cadastro, histórico e execução de um relatório real.
 
 - [x] Ocultar blocos técnicos de consulta ao concluir ou falhar, mantendo apenas a resposta e os controles necessários para confirmar alterações — pergunta real e histórico recarregado verificados.
