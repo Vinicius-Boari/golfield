@@ -16,11 +16,7 @@ export const dashboardViewSchema = z.object({
 });
 export type DashboardView = z.infer<typeof dashboardViewSchema>;
 export function orderColumns(headers: string[]) {
-  return headers.filter((header) =>
-    ["col 1", "pedido", "pedidos", "nº pedido", "nº do pedido", "numero do pedido"].includes(
-      header.toLocaleLowerCase("pt-BR").trim(),
-    ),
-  );
+  return headers.slice(0, 1);
 }
 
 export function validOrderRows(headers: string[], rows: Record<string, string>[]) {

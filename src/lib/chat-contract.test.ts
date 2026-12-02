@@ -7,6 +7,7 @@ import {
   validOrderRows,
   dashboardMetrics,
 } from "./dashboard-view";
+import { normalizeSheetHeaders } from "./sheets.server";
 
 describe("GolField chat rules", () => {
   it("keeps authorization only until the next midnight in Brasilia", () => {
@@ -83,14 +84,23 @@ describe("GolField chat rules", () => {
       entregue: 1,
     });
   });
-  it("accepts a number in either Col 1 or Pedidos and counts a row once", () => {
+  it("keeps the first column as Pedido even when another column has the same title", () => {
+    assert.deepEqual(normalizeSheetHeaders(["CLIENTE", "NF", "LIBERADO", "CLIENTE", "CLIENTE"]), [
+      "Pedido",
+      "NF",
+      "LIBERADO",
+      "CLIENTE",
+      "CLIENTE (2)",
+    ]);
+  });
+  it("always reads the first column as Pedido, whatever its title", () => {
     const rows = [
-      { "Col 1": "", Pedidos: "102" },
-      { "Col 1": "103", Pedidos: "" },
-      { "Col 1": "104", Pedidos: "104" },
-      { "Col 1": "", Pedidos: "" },
+      { CLIENTE: "", NF: "102" },
+      { CLIENTE: "103", NF: "" },
+      { CLIENTE: "104", NF: "104" },
+      { CLIENTE: "", NF: "" },
     ];
-    assert.equal(validOrderRows(["Col 1", "Pedidos"], rows).length, 3);
+    assert.deepEqual(validOrderRows(["CLIENTE", "NF"], rows), [rows[1], rows[2]]);
   });
   it("does not count other filled fields as an order", () => {
     assert.equal(validOrderRows(["CLIENTE", "NF"], [{ CLIENTE: "Ana", NF: "550" }]).length, 0);

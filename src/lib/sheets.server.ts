@@ -89,6 +89,17 @@ export async function fetchSheets() {
   return { title: j.properties?.title ?? "Planilha", sheets };
 }
 
+export function normalizeSheetHeaders(rawHeaders: string[]) {
+  const seen = new Map<string, number>();
+  return rawHeaders.map((header, index) => {
+    const base = index === 0 ? "Pedido" : header.trim() || `Col ${index + 1}`;
+    const key = base.toLocaleLowerCase("pt-BR");
+    const occurrence = (seen.get(key) ?? 0) + 1;
+    seen.set(key, occurrence);
+    return occurrence === 1 ? base : `${base} (${occurrence})`;
+  });
+}
+
 export async function fetchSheet(data: { title: string }, force = false) {
   if (force) cache.delete(`data:${data.title}`);
   const range = `'${data.title.replace(/'/g, "''")}'!A1:Z10000`;
@@ -99,7 +110,7 @@ export async function fetchSheet(data: { title: string }, force = false) {
   if (values.length === 0) {
     return { title: data.title, headers: [], rows: [] } satisfies SheetData;
   }
-  const rawHeaders = values[0].map((h, i) => (h?.trim() ? h.trim() : `Col ${i + 1}`));
+  const rawHeaders = normalizeSheetHeaders(values[0]);
   const rows: SheetRow[] = values.slice(1).map((r, i) => {
     const o: SheetRow = { __rowIndex: String(i + 2) } as SheetRow; // sheet row (1-based, +1 for header)
     rawHeaders.forEach((h, idx) => {
