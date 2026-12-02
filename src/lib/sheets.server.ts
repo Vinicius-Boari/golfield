@@ -1,11 +1,12 @@
 import type { SheetMeta, SheetRow, SheetData } from "./sheets.functions";
+import { z } from "zod";
 
 const SPREADSHEET_ID = "1LoDg7FS0Aadc9WX-lPYHF8QNS3dfPWelAVPBccH-q4c";
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
 
 function headers() {
-  const k = process.env['LOVABLE_API_KEY'];
-  const c = process.env['GOOGLE_SHEETS_API_KEY'];
+  const k = process.env["LOVABLE_API_KEY"];
+  const c = process.env["GOOGLE_SHEETS_API_KEY"];
   if (!k) throw new Error("LOVABLE_API_KEY missing");
   if (!c) throw new Error("GOOGLE_SHEETS_API_KEY missing");
   return {
@@ -38,7 +39,7 @@ async function fetchWithRetry(url: string, label: string, attempts = 5): Promise
 }
 
 // Simple in-memory cache with TTL to avoid hitting Sheets API rate limits
-const cache = new Map<string, { at: number; data: any }>();
+const cache = new Map<string, { at: number; data: unknown }>();
 const TTL_MS = 30_000; // 30s cache
 
 async function cachedJSON(key: string, url: string, label: string) {
@@ -58,13 +59,29 @@ async function cachedJSON(key: string, url: string, label: string) {
 }
 
 export async function fetchSheets() {
-  const j: any = await cachedJSON(
+  const raw = await cachedJSON(
     "list",
     `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}?fields=sheets.properties,properties.title`,
     "Sheets list",
   );
-  
-  const sheets: SheetMeta[] = (j.sheets ?? []).map((s: any) => ({
+
+  const j = z
+    .object({
+      sheets: z
+        .array(
+          z.object({
+            properties: z.object({
+              sheetId: z.number(),
+              title: z.string(),
+              gridProperties: z.object({ rowCount: z.number().optional() }).optional(),
+            }),
+          }),
+        )
+        .optional(),
+      properties: z.object({ title: z.string().optional() }).optional(),
+    })
+    .parse(raw);
+  const sheets: SheetMeta[] = (j.sheets ?? []).map((s) => ({
     id: s.properties.sheetId,
     title: s.properties.title,
     rowCount: s.properties.gridProperties?.rowCount ?? 0,
@@ -73,41 +90,42 @@ export async function fetchSheets() {
 }
 
 export async function fetchSheet(data: { title: string }, force = false) {
- if (force) cache.delete(`data:${data.title}`);
-    const range = `'${data.title.replace(/'/g, "''")}'!A1:Z10000`;
-    const url = `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}/values/${range}`;
-    const j: any = await cachedJSON(`data:${data.title}`, url, "Values fetch");
-    const values: string[][] = j.values ?? [];
-    if (values.length === 0) {
-      return { title: data.title, headers: [], rows: [] } satisfies SheetData;
-    }
-    const rawHeaders = values[0].map((h, i) => (h?.trim() ? h.trim() : `Col ${i + 1}`));
-    const rows: SheetRow[] = values.slice(1).map((r, i) => {
-      const o: SheetRow = { __rowIndex: String(i + 2) } as SheetRow; // sheet row (1-based, +1 for header)
-      rawHeaders.forEach((h, idx) => {
-        o[h] = (r[idx] ?? "").toString();
-      });
-      return o;
+  if (force) cache.delete(`data:${data.title}`);
+  const range = `'${data.title.replace(/'/g, "''")}'!A1:Z10000`;
+  const url = `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}/values/${range}`;
+  const raw = await cachedJSON(`data:${data.title}`, url, "Values fetch");
+  const j = z.object({ values: z.array(z.array(z.string())).optional() }).parse(raw);
+  const values = j.values ?? [];
+  if (values.length === 0) {
+    return { title: data.title, headers: [], rows: [] } satisfies SheetData;
+  }
+  const rawHeaders = values[0].map((h, i) => (h?.trim() ? h.trim() : `Col ${i + 1}`));
+  const rows: SheetRow[] = values.slice(1).map((r, i) => {
+    const o: SheetRow = { __rowIndex: String(i + 2) } as SheetRow; // sheet row (1-based, +1 for header)
+    rawHeaders.forEach((h, idx) => {
+      o[h] = (r[idx] ?? "").toString();
     });
-    const filtered = rows.filter((r) =>
-      Object.entries(r).some(([k, v]) => k !== "__rowIndex" && v && v.trim() !== ""),
-    );
-    return { title: data.title, headers: rawHeaders, rows: filtered } satisfies SheetData;
+    return o;
+  });
+  const filtered = rows.filter((r) =>
+    Object.entries(r).some(([k, v]) => k !== "__rowIndex" && v && v.trim() !== ""),
+  );
+  return { title: data.title, headers: rawHeaders, rows: filtered } satisfies SheetData;
 }
 
 export async function appendRow(data: { title: string; values: string[] }) {
-    const range = `'${data.title.replace(/'/g, "''")}'!A1`;
-    const url = `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { ...headers(), "Content-Type": "application/json" },
-      body: JSON.stringify({ values: [data.values] }),
-    });
-    if (!res.ok) {
-      throw new Error(`Append failed ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    }
-    cache.delete(`data:${data.title}`);
-    return { ok: true };
+  const range = `'${data.title.replace(/'/g, "''")}'!A1`;
+  const url = `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify({ values: [data.values] }),
+  });
+  if (!res.ok) {
+    throw new Error(`Append failed ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  }
+  cache.delete(`data:${data.title}`);
+  return { ok: true };
 }
 
 function colLetter(n: number): string {
@@ -122,17 +140,17 @@ function colLetter(n: number): string {
 }
 
 export async function updateRow(data: { title: string; rowIndex: number; values: string[] }) {
-    const lastCol = colLetter(data.values.length);
-    const range = `'${data.title.replace(/'/g, "''")}'!A${data.rowIndex}:${lastCol}${data.rowIndex}`;
-    const url = `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}/values/${range}?valueInputOption=USER_ENTERED`;
-    const res = await fetch(url, {
-      method: "PUT",
-      headers: { ...headers(), "Content-Type": "application/json" },
-      body: JSON.stringify({ values: [data.values] }),
-    });
-    if (!res.ok) {
-      throw new Error(`Update failed ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    }
-    cache.delete(`data:${data.title}`);
-    return { ok: true };
+  const lastCol = colLetter(data.values.length);
+  const range = `'${data.title.replace(/'/g, "''")}'!A${data.rowIndex}:${lastCol}${data.rowIndex}`;
+  const url = `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}/values/${range}?valueInputOption=USER_ENTERED`;
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify({ values: [data.values] }),
+  });
+  if (!res.ok) {
+    throw new Error(`Update failed ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  }
+  cache.delete(`data:${data.title}`);
+  return { ok: true };
 }

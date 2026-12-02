@@ -54,7 +54,14 @@ import {
 import { getSheetData, listSheets, appendSheetRow, updateSheetRow } from "@/lib/sheets.functions";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 import {
   classifyColumns,
@@ -89,7 +96,10 @@ export const Route = createFileRoute("/")({
           "Painel operacional GolField com pedidos, liberação, notas fiscais e entregas conectado ao Google Sheets.",
       },
       { property: "og:title", content: "GolField DashBoard" },
-      { property: "og:description", content: "Pedidos, liberação, notas fiscais e entregas no painel GolField." },
+      {
+        property: "og:description",
+        content: "Pedidos, liberação, notas fiscais e entregas no painel GolField.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -108,7 +118,6 @@ const CHART_COLORS = [
   "oklch(0.68 0.2 235)",
 ];
 
-
 function LoginPage({ onLogin }: { onLogin: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -120,20 +129,28 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (loggingIn) return;
-    setLoggingIn(true); setError("");
+    setLoggingIn(true);
+    setError("");
     try {
       const result = await validate({ data: { username, password } });
-      if (!result.allowed) { setError("Credenciais inválidas"); return; }
+      if (!result.allowed) {
+        setError("Credenciais inválidas");
+        return;
+      }
       localStorage.setItem("auth_token", "authorized");
       localStorage.setItem("auth_expiry", String(result.expiresAt));
-      setPassword(""); onLogin();
-    } catch { setError("Não foi possível entrar. Tente novamente."); }
-    finally { setLoggingIn(false); }
+      setPassword("");
+      onLogin();
+    } catch {
+      setError("Não foi possível entrar. Tente novamente.");
+    } finally {
+      setLoggingIn(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4 ambient-bg">
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         className="max-w-md w-full glass p-8 rounded-3xl border border-white/10 shadow-2xl space-y-8"
@@ -184,7 +201,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
           </div>
 
           {error && (
-            <motion.p 
+            <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               className="text-sm text-destructive text-center font-medium"
@@ -193,7 +210,11 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
             </motion.p>
           )}
 
-          <Button type="submit" disabled={loggingIn} className="w-full h-12 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-800 hover:from-cyan-700 hover:to-cyan-900 text-white font-bold shadow-lg shadow-cyan-900/20 transition-all active:scale-95">
+          <Button
+            type="submit"
+            disabled={loggingIn}
+            className="w-full h-12 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-800 hover:from-cyan-700 hover:to-cyan-900 text-white font-bold shadow-lg shadow-cyan-900/20 transition-all active:scale-95"
+          >
             Entrar no Painel
           </Button>
         </form>
@@ -210,8 +231,13 @@ function DashboardPage() {
       const token = localStorage.getItem("auth_token");
       const expiry = Number(localStorage.getItem("auth_expiry"));
       setIsAuthenticated(token === "authorized" && expiry > Date.now());
-      if (expiry <= Date.now()) { localStorage.removeItem("auth_token"); localStorage.removeItem("auth_expiry"); }
-    } finally { setCheckingLogin(false); }
+      if (expiry <= Date.now()) {
+        localStorage.removeItem("auth_token");
+        localStorage.removeItem("auth_expiry");
+      }
+    } finally {
+      setCheckingLogin(false);
+    }
   }, []);
 
   const sheetsQuery = useQuery({
@@ -228,7 +254,9 @@ function DashboardPage() {
     try {
       const raw: unknown = JSON.parse(localStorage.getItem("extra_tabs") ?? "[]");
       if (Array.isArray(raw) && raw.every((value) => typeof value === "string")) setExtraTabs(raw);
-    } catch { /* Ignore invalid saved tab preferences. */ }
+    } catch {
+      /* Ignore invalid saved tab preferences. */
+    }
   }, []);
 
   const BASE_TABS = ["ABRIL", "MAIO", "PEDIDOS DE MAIO"];
@@ -269,20 +297,37 @@ function DashboardPage() {
       const raw = sessionStorage.getItem("golfield_pending_view");
       if (!raw) return;
       const view = dashboardViewSchema.parse(JSON.parse(raw));
-      if (!view.sheetTitle || !sheetsQuery.data.sheets.some((sheet) => sheet.title === view.sheetTitle)) return;
+      if (
+        !view.sheetTitle ||
+        !sheetsQuery.data.sheets.some((sheet) => sheet.title === view.sheetTitle)
+      )
+        return;
       setActiveSheet(view.sheetTitle);
       if (!visibleTitles.includes(view.sheetTitle.toUpperCase().trim())) {
-        const next = [...extraTabs, view.sheetTitle]; setExtraTabs(next); localStorage.setItem("extra_tabs", JSON.stringify(next));
+        const next = [...extraTabs, view.sheetTitle];
+        setExtraTabs(next);
+        localStorage.setItem("extra_tabs", JSON.stringify(next));
       }
-    } catch { sessionStorage.removeItem("golfield_pending_view"); }
+    } catch {
+      sessionStorage.removeItem("golfield_pending_view");
+    }
   }, [isAuthenticated, sheetsQuery.data, visibleTitles, extraTabs]);
 
-  if (checkingLogin) return <div className="min-h-screen bg-background flex items-center justify-center"><RefreshCw className="size-5 animate-spin" /></div>;
+  if (checkingLogin)
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <RefreshCw className="size-5 animate-spin" />
+      </div>
+    );
   if (!isAuthenticated) {
     return <LoginPage onLogin={() => setIsAuthenticated(true)} />;
   }
 
-  const current = activeSheet ?? availableSheets[availableSheets.length - 1]?.title ?? sheetsQuery.data?.sheets[sheetsQuery.data.sheets.length - 1]?.title ?? null;
+  const current =
+    activeSheet ??
+    availableSheets[availableSheets.length - 1]?.title ??
+    sheetsQuery.data?.sheets[sheetsQuery.data.sheets.length - 1]?.title ??
+    null;
 
   return (
     <div className="min-h-screen bg-background text-foreground ambient-bg">
@@ -357,9 +402,7 @@ function Sidebar({
         visibleTitles.indexOf(a.title.toUpperCase().trim()) -
         visibleTitles.indexOf(b.title.toUpperCase().trim()),
     );
-  const addableSheets = sheets.filter(
-    (s) => !visibleTitles.includes(s.title.toUpperCase().trim()),
-  );
+  const addableSheets = sheets.filter((s) => !visibleTitles.includes(s.title.toUpperCase().trim()));
 
   return (
     <>
@@ -389,7 +432,9 @@ function Sidebar({
             </div>
             <div>
               <div className="font-bold tracking-tight text-sm text-foreground">GolField</div>
-              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">DashBoard</div>
+              <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                DashBoard
+              </div>
             </div>
           </div>
           <button
@@ -479,7 +524,9 @@ function Sidebar({
                     }}
                     className={cn(
                       "absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity",
-                      active ? "text-primary-foreground hover:bg-white/20" : "text-muted-foreground hover:bg-muted-foreground/20",
+                      active
+                        ? "text-primary-foreground hover:bg-white/20"
+                        : "text-muted-foreground hover:bg-muted-foreground/20",
                     )}
                     aria-label="Remover aba"
                     title="Remover aba"
@@ -492,10 +539,16 @@ function Sidebar({
           })}
         </div>
 
-
         <div className="px-4 py-3 no-print">
-          <Button asChild variant="ghost" className="w-full h-12 justify-start gap-3 border border-border bg-primary/10 hover:bg-primary/20">
-            <Link to="/chat"><img src="/golfield-assistant.svg" alt="" className="size-7 rounded" /><span className="font-medium">GolField IA</span></Link>
+          <Button
+            asChild
+            variant="ghost"
+            className="w-full h-12 justify-start gap-3 border border-border bg-primary/10 hover:bg-primary/20"
+          >
+            <Link to="/chat">
+              <img src="/golfield-assistant.svg" alt="" className="size-7 rounded" />
+              <span className="font-medium">GolField IA</span>
+            </Link>
           </Button>
         </div>
         <div className="px-6 py-4 border-t text-[11px] text-muted-foreground flex items-center gap-2">
@@ -514,7 +567,11 @@ function Header({ onMenu, sheetTitle }: { onMenu: () => void; sheetTitle: string
   return (
     <header className="sticky top-0 z-30 glass border-b">
       <div className="flex items-center gap-3 px-4 md:px-8 h-16">
-        <button className="lg:hidden text-muted-foreground" onClick={onMenu} aria-label="Open sidebar">
+        <button
+          className="lg:hidden text-muted-foreground"
+          onClick={onMenu}
+          aria-label="Open sidebar"
+        >
           <Menu className="h-5 w-5" />
         </button>
         <div className="flex items-center gap-2 min-w-0">
@@ -522,7 +579,10 @@ function Header({ onMenu, sheetTitle }: { onMenu: () => void; sheetTitle: string
           <h1 className="font-semibold tracking-tight truncate">
             {sheetTitle?.trim() ?? "Painel"}
           </h1>
-          <Badge variant="secondary" className="hidden sm:inline-flex ml-2 text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-none">
+          <Badge
+            variant="secondary"
+            className="hidden sm:inline-flex ml-2 text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-none"
+          >
             <Activity className="h-3 w-3 mr-1" /> Sincronizado
           </Badge>
         </div>
@@ -600,7 +660,7 @@ function DashboardContent({
     setIsGeneratingPdf(true);
     if (all) setIsPrintingAll(true);
     setShowPdfOptions(false);
-    
+
     // Wait for state update and re-render
     setTimeout(async () => {
       const element = reportRef.current;
@@ -608,15 +668,15 @@ function DashboardContent({
 
       const opt = {
         margin: 10,
-        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
-        filename: `relatorio-${sheetTitle.toLowerCase().replace(/\s+/g, '-')}-${new Date().toLocaleDateString('pt-BR')}.pdf`,
-        image: { type: 'jpeg' as const, quality: 0.98 },
-        html2canvas: { 
-          scale: 2, 
+        pagebreak: { mode: ["avoid-all", "css", "legacy"] },
+        filename: `relatorio-${sheetTitle.toLowerCase().replace(/\s+/g, "-")}-${new Date().toLocaleDateString("pt-BR")}.pdf`,
+        image: { type: "jpeg" as const, quality: 0.98 },
+        html2canvas: {
+          scale: 2,
           useCORS: true,
           letterRendering: true,
         },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' as const }
+        jsPDF: { unit: "mm", format: "a4", orientation: "landscape" as const },
       };
 
       try {
@@ -628,10 +688,37 @@ function DashboardContent({
       }
     }, 500);
   };
-  
 
   const validRows = useMemo(() => validOrderRows(headers, rows), [headers, rows]);
-  const view = useMemo(() => dashboardViewSchema.parse({ sheetTitle, search, filters, dateFromEntrada, dateToEntrada, dateFromSaida, dateToSaida, sortKey, sortDir, showOnlyEnvio, page }), [sheetTitle, search, filters, dateFromEntrada, dateToEntrada, dateFromSaida, dateToSaida, sortKey, sortDir, showOnlyEnvio, page]);
+  const view = useMemo(
+    () =>
+      dashboardViewSchema.parse({
+        sheetTitle,
+        search,
+        filters,
+        dateFromEntrada,
+        dateToEntrada,
+        dateFromSaida,
+        dateToSaida,
+        sortKey,
+        sortDir,
+        showOnlyEnvio,
+        page,
+      }),
+    [
+      sheetTitle,
+      search,
+      filters,
+      dateFromEntrada,
+      dateToEntrada,
+      dateFromSaida,
+      dateToSaida,
+      sortKey,
+      sortDir,
+      showOnlyEnvio,
+      page,
+    ],
+  );
   const filtered = useMemo(() => filterDashboardRows(headers, rows, view), [headers, rows, view]);
   useEffect(() => {
     try {
@@ -639,11 +726,24 @@ function DashboardContent({
       if (!raw) return;
       const pending = dashboardViewSchema.parse(JSON.parse(raw));
       if (pending.sheetTitle !== sheetTitle) return;
-      setSearch(pending.search); setFilters(pending.filters); setDateFromEntrada(pending.dateFromEntrada); setDateToEntrada(pending.dateToEntrada); setDateFromSaida(pending.dateFromSaida); setDateToSaida(pending.dateToSaida); setSortKey(pending.sortKey); setSortDir(pending.sortDir); setShowOnlyEnvio(pending.showOnlyEnvio); setPage(pending.page);
+      setSearch(pending.search);
+      setFilters(pending.filters);
+      setDateFromEntrada(pending.dateFromEntrada);
+      setDateToEntrada(pending.dateToEntrada);
+      setDateFromSaida(pending.dateFromSaida);
+      setDateToSaida(pending.dateToSaida);
+      setSortKey(pending.sortKey);
+      setSortDir(pending.sortDir);
+      setShowOnlyEnvio(pending.showOnlyEnvio);
+      setPage(pending.page);
       sessionStorage.removeItem("golfield_pending_view");
-    } catch { sessionStorage.removeItem("golfield_pending_view"); }
+    } catch {
+      sessionStorage.removeItem("golfield_pending_view");
+    }
   }, [sheetTitle]);
-  useEffect(() => { sessionStorage.setItem("golfield_dashboard_view", JSON.stringify(view)); }, [view]);
+  useEffect(() => {
+    sessionStorage.setItem("golfield_dashboard_view", JSON.stringify(view));
+  }, [view]);
 
   // KPIs
   const totalRecords = filtered.length;
@@ -653,16 +753,17 @@ function DashboardContent({
   const uniqueClients = cols.categoricalCols[0]
     ? new Set(filtered.map((r) => (r[cols.categoricalCols[0]] ?? "").trim()).filter(Boolean)).size
     : null;
-  
-  const statusCol = headers.find((h) => /status|ok|liberad|conferenc/i.test(h)) ?? cols.categoricalCols[0];
+
+  const statusCol =
+    headers.find((h) => /status|ok|liberad|conferenc/i.test(h)) ?? cols.categoricalCols[0];
   const okCol = headers.find((h) => h.toUpperCase().trim() === "OK");
-  
+
   const countLiberados = filtered.filter((r) => {
     const val = (r[statusCol] ?? "").toUpperCase().trim();
     return val === "TRUE" || val === "VERDADEIRO" || val === "OK" || val === "SIM";
   }).length;
 
-  const countOk = okCol 
+  const countOk = okCol
     ? filtered.filter((r) => (r[okCol] ?? "").toUpperCase().trim() === "OK").length
     : 0;
 
@@ -674,8 +775,9 @@ function DashboardContent({
   const pieCol = cols.categoricalCols[1] ?? cols.categoricalCols[0];
   const barData = barCol ? countBy(filtered, barCol, 8) : [];
   const pieData = pieCol ? countBy(filtered, pieCol, 6) : [];
-  
-  const dateFieldForChart = headers.find(h => h.toUpperCase().trim() === "ENVIO DO P") ?? cols.dateCols[0];
+
+  const dateFieldForChart =
+    headers.find((h) => h.toUpperCase().trim() === "ENVIO DO P") ?? cols.dateCols[0];
   const lineData = dateFieldForChart ? timeSeries(filtered, dateFieldForChart, sumCol) : [];
 
   // Pagination
@@ -700,7 +802,6 @@ function DashboardContent({
     setDateToSaida("");
     setPage(1);
     setShowOnlyEnvio(false);
-    
   };
 
   return (
@@ -735,7 +836,6 @@ function DashboardContent({
         />
       </div>
 
-
       {/* Filters + Table */}
       <div className="glass rounded-2xl p-4 md:p-6 shadow-xl shadow-black/5">
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
@@ -754,51 +854,59 @@ function DashboardContent({
             </div>
           </div>
 
-          {["Liberado", "Impresso", "Envio", "R.Separação", "Conferencia", "Entregador", "NF"].map((colName) => {
-            const actualHeader = headers.find(h => h.toLowerCase().trim() === colName.toLowerCase().trim());
-            if (!actualHeader) return null;
+          {["Liberado", "Impresso", "Envio", "R.Separação", "Conferencia", "Entregador", "NF"].map(
+            (colName) => {
+              const actualHeader = headers.find(
+                (h) => h.toLowerCase().trim() === colName.toLowerCase().trim(),
+              );
+              if (!actualHeader) return null;
 
-            const options = Array.from(
-              new Set(validRows.map((r) => (r[actualHeader] ?? "").trim()).filter(Boolean))
-            ).sort().slice(0, 100);
+              const options = Array.from(
+                new Set(validRows.map((r) => (r[actualHeader] ?? "").trim()).filter(Boolean)),
+              )
+                .sort()
+                .slice(0, 100);
 
-            return (
-              <div key={colName} className="flex flex-col gap-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">
-                  {colName}
-                </label>
-                <Select
-                  value={filters[actualHeader] ?? "__all__"}
-                  onValueChange={(v) => {
-                    setFilters((f) => ({ ...f, [actualHeader]: v }));
-                    setPage(1);
-                  }}
-                >
-                  <SelectTrigger className="h-10 rounded-xl border-muted-foreground/20">
-                    <SelectValue placeholder={`Filtrar ${colName}`} />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[300px]">
-                    <SelectItem value="__all__">Todos</SelectItem>
-                    {colName.toUpperCase() === "NF" ? (
-                      <>
-                        <SelectItem value="__has_nf__">SIM</SelectItem>
-                        <SelectItem value="__no_nf__">NÃO</SelectItem>
-                      </>
-                    ) : (
-                      options.map((o) => {
-                        let display = o;
-                        if (o.toUpperCase() === "TRUE") display = "SIM";
-                        if (o.toUpperCase() === "FALSE") display = "NÃO";
-                        return (
-                          <SelectItem key={o} value={o}>{display}</SelectItem>
-                        );
-                      })
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-            );
-          })}
+              return (
+                <div key={colName} className="flex flex-col gap-1.5">
+                  <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">
+                    {colName}
+                  </label>
+                  <Select
+                    value={filters[actualHeader] ?? "__all__"}
+                    onValueChange={(v) => {
+                      setFilters((f) => ({ ...f, [actualHeader]: v }));
+                      setPage(1);
+                    }}
+                  >
+                    <SelectTrigger className="h-10 rounded-xl border-muted-foreground/20">
+                      <SelectValue placeholder={`Filtrar ${colName}`} />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[300px]">
+                      <SelectItem value="__all__">Todos</SelectItem>
+                      {colName.toUpperCase() === "NF" ? (
+                        <>
+                          <SelectItem value="__has_nf__">SIM</SelectItem>
+                          <SelectItem value="__no_nf__">NÃO</SelectItem>
+                        </>
+                      ) : (
+                        options.map((o) => {
+                          let display = o;
+                          if (o.toUpperCase() === "TRUE") display = "SIM";
+                          if (o.toUpperCase() === "FALSE") display = "NÃO";
+                          return (
+                            <SelectItem key={o} value={o}>
+                              {display}
+                            </SelectItem>
+                          );
+                        })
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+              );
+            },
+          )}
 
           <div className="flex flex-col gap-1.5 lg:col-span-2">
             <label className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">
@@ -875,7 +983,7 @@ function DashboardContent({
               >
                 <Activity className="h-3.5 w-3.5 mr-1" /> Relatório / Imprimir
               </Button>
-            
+
               <AnimatePresence>
                 {showPrintOptions && (
                   <motion.div
@@ -920,23 +1028,33 @@ function DashboardContent({
               className="h-8 px-4 rounded-lg border-muted-foreground/20 hover:bg-muted bg-emerald-500/5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
               onClick={() => {
                 const spreadsheetId = "1LoDg7FS0Aadc9WX-lPYHF8QNS3dfPWelAVPBccH-q4c";
-                window.open(`https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit#gid=0`, "_blank");
+                window.open(
+                  `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit#gid=0`,
+                  "_blank",
+                );
               }}
             >
               <ExternalLink className="h-3.5 w-3.5 mr-1" /> Editar Planilha
             </Button>
 
             <div className="flex items-center gap-3 ml-2">
-              <div 
+              <div
                 className="hidden md:flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer hover:text-primary transition-colors select-none"
                 onClick={() => refetch()}
               >
                 <RefreshCw className={cn("h-3 w-3", isFetching && "animate-spin")} />
                 <span>
-                  Sincronizado {new Date(lastUpdated).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                  Sincronizado{" "}
+                  {new Date(lastUpdated).toLocaleTimeString("pt-BR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
                 </span>
               </div>
-              <Badge variant="secondary" className="font-medium whitespace-nowrap px-3 py-1 rounded-full bg-primary/10 text-primary border-none">
+              <Badge
+                variant="secondary"
+                className="font-medium whitespace-nowrap px-3 py-1 rounded-full bg-primary/10 text-primary border-none"
+              >
                 {filtered.length.toLocaleString("pt-BR")} registros
               </Badge>
             </div>
@@ -959,7 +1077,9 @@ function DashboardContent({
                     >
                       <span className="inline-flex items-center gap-1">
                         {h}
-                        <ChevronsUpDown className={cn("h-3 w-3", sortKey === h ? "opacity-100" : "opacity-30")} />
+                        <ChevronsUpDown
+                          className={cn("h-3 w-3", sortKey === h ? "opacity-100" : "opacity-30")}
+                        />
                       </span>
                     </th>
                   ))}
@@ -967,7 +1087,12 @@ function DashboardContent({
               </thead>
               <tbody>
                 <AnimatePresence initial={false}>
-                  {(isPrintingAll || isGeneratingPdf || window.matchMedia('print').matches ? ((isPrintingAll || isGeneratingPdf) ? filtered : pageRows) : pageRows).map((row, idx) => (
+                  {(isPrintingAll || isGeneratingPdf || window.matchMedia("print").matches
+                    ? isPrintingAll || isGeneratingPdf
+                      ? filtered
+                      : pageRows
+                    : pageRows
+                  ).map((row, idx) => (
                     <motion.tr
                       key={`${safePage}-${idx}`}
                       initial={{ opacity: 0, y: 4 }}
@@ -976,28 +1101,34 @@ function DashboardContent({
                       transition={{ duration: 0.15, delay: idx * 0.01 }}
                       className="border-t hover:bg-muted/30 transition-colors"
                     >
-                        <td className="px-4 py-2.5 text-left whitespace-nowrap no-print">
-                          <EditRecordButton
-                            sheetTitle={sheetTitle}
-                            headers={headers}
-                            row={row}
-                            onSaved={refetch}
-                          />
-                        </td>
-                        {headers.map((h) => {
-                          const v = row[h] ?? "";
-                          return (
-                            <td key={h} className="px-4 py-2.5 whitespace-nowrap max-w-[260px] truncate">
-                              <CellRender value={v} header={h} />
-                            </td>
-                          );
-                        })}
+                      <td className="px-4 py-2.5 text-left whitespace-nowrap no-print">
+                        <EditRecordButton
+                          sheetTitle={sheetTitle}
+                          headers={headers}
+                          row={row}
+                          onSaved={refetch}
+                        />
+                      </td>
+                      {headers.map((h) => {
+                        const v = row[h] ?? "";
+                        return (
+                          <td
+                            key={h}
+                            className="px-4 py-2.5 whitespace-nowrap max-w-[260px] truncate"
+                          >
+                            <CellRender value={v} header={h} />
+                          </td>
+                        );
+                      })}
                     </motion.tr>
                   ))}
                 </AnimatePresence>
                 {pageRows.length === 0 && (
                   <tr>
-                    <td colSpan={headers.length + 1} className="px-4 py-12 text-center text-muted-foreground text-sm">
+                    <td
+                      colSpan={headers.length + 1}
+                      className="px-4 py-12 text-center text-muted-foreground text-sm"
+                    >
                       Nenhum registro encontrado para os filtros aplicados.
                     </td>
                   </tr>
@@ -1053,7 +1184,11 @@ function CellRender({ value, header }: { value: string; header: string }) {
       </Badge>
     );
   if (isNumericLike(v) && /valor|preco|total|receita/i.test(header))
-    return <span className="tabular-nums font-medium">R$ {toNumber(v).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</span>;
+    return (
+      <span className="tabular-nums font-medium">
+        R$ {toNumber(v).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+      </span>
+    );
   return <span>{v}</span>;
 }
 
@@ -1079,12 +1214,22 @@ function KpiCard({
       transition={{ duration: 0.3 }}
       className="glass rounded-2xl p-5 relative overflow-hidden shadow-xl shadow-black/5"
     >
-      <div className={cn("absolute -top-12 -right-12 h-32 w-32 rounded-full bg-gradient-to-br opacity-20 blur-2xl", accent)} />
+      <div
+        className={cn(
+          "absolute -top-12 -right-12 h-32 w-32 rounded-full bg-gradient-to-br opacity-20 blur-2xl",
+          accent,
+        )}
+      />
       <div className="flex items-center justify-between mb-3">
         <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground truncate">
           {label}
         </span>
-        <div className={cn("h-8 w-8 rounded-lg bg-gradient-to-br text-white flex items-center justify-center", accent)}>
+        <div
+          className={cn(
+            "h-8 w-8 rounded-lg bg-gradient-to-br text-white flex items-center justify-center",
+            accent,
+          )}
+        >
           {icon}
         </div>
       </div>
@@ -1368,4 +1513,3 @@ function EditRecordButton({
     </>
   );
 }
-
