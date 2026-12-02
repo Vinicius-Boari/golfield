@@ -5,16 +5,8 @@ async function tick({ request }: { request: Request }) {
   if (denied) return denied;
   const { processDueReports } = await import("@/lib/reports.server");
   const { DASHBOARD_OWNER_ID } = await import("@/lib/dashboard-session");
-  let background: ((promise: Promise<unknown>) => void) | undefined;
-  try {
-    const { useRequest: getRuntimeRequest } = await import("nitro/context");
-    const runtime = getRuntimeRequest() as Request & {
-      waitUntil?: (promise: Promise<unknown>) => void;
-    };
-    background = runtime.waitUntil?.bind(runtime);
-  } catch {
-    /* Development may not expose Nitro context. */
-  }
+  const { getWaitUntil } = await import("@/lib/wait-until");
+  const background = getWaitUntil();
   const work = processDueReports(DASHBOARD_OWNER_ID).catch(() =>
     console.error("Scheduled report processing failed"),
   );
