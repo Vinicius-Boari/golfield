@@ -789,6 +789,23 @@ function DashboardContent({
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const pageRows = filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
+  useEffect(() => setSelectedRows(new Set()), [sheetTitle]);
+  const pageRowIds = pageRows.map((r) => r.__rowIndex ?? "").filter(Boolean);
+  const allPageSelected = pageRowIds.length > 0 && pageRowIds.every((id) => selectedRows.has(id));
+  const toggleRow = (id: string) =>
+    setSelectedRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const togglePage = () =>
+    setSelectedRows((prev) => {
+      const next = new Set(prev);
+      pageRowIds.forEach((id) => (allPageSelected ? next.delete(id) : next.add(id)));
+      return next;
+    });
 
   const toggleSort = (h: string) => {
     if (sortKey === h) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -1066,11 +1083,29 @@ function DashboardContent({
           </div>
         </div>
 
+        {selectedRows.size > 0 && (
+          <BulkEditBar
+            sheetTitle={sheetTitle}
+            headers={headers}
+            rows={rows.filter((r) => selectedRows.has(r.__rowIndex ?? ""))}
+            onClear={() => setSelectedRows(new Set())}
+            onSaved={refetch}
+          />
+        )}
         <div className="rounded-xl border bg-card overflow-hidden">
           <div className="overflow-x-auto scrollbar-thin">
             <table className="w-full text-sm">
               <thead className="bg-muted/40">
                 <tr>
+                  <th className="px-3 py-3 w-8 no-print">
+                    <input
+                      type="checkbox"
+                      aria-label="Selecionar todos desta página"
+                      checked={allPageSelected}
+                      onChange={togglePage}
+                      className="h-4 w-4 accent-cyan-600 cursor-pointer"
+                    />
+                  </th>
                   <th className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap no-print">
                     Ações
                   </th>
@@ -1088,6 +1123,9 @@ function DashboardContent({
                       </span>
                     </th>
                   ))}
+                  <th className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap no-print">
+                    Ações
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -1106,13 +1144,25 @@ function DashboardContent({
                       transition={{ duration: 0.15, delay: idx * 0.01 }}
                       className="border-t hover:bg-muted/30 transition-colors"
                     >
-                      <td className="px-4 py-2.5 text-left whitespace-nowrap no-print">
-                        <EditRecordButton
-                          sheetTitle={sheetTitle}
-                          headers={headers}
-                          row={row}
-                          onSaved={refetch}
+                      <td className="px-3 py-2.5 no-print">
+                        <input
+                          type="checkbox"
+                          aria-label={`Selecionar pedido ${row[headers[0] ?? ""] ?? ""}`}
+                          checked={selectedRows.has(row.__rowIndex ?? "")}
+                          onChange={() => toggleRow(row.__rowIndex ?? "")}
+                          className="h-4 w-4 accent-cyan-600 cursor-pointer"
                         />
+                      </td>
+                      <td className="px-4 py-2.5 text-left whitespace-nowrap no-print">
+                        <div className="flex items-center gap-1">
+                          <ViewRecordButton headers={headers} row={row} />
+                          <EditRecordButton
+                            sheetTitle={sheetTitle}
+                            headers={headers}
+                            row={row}
+                            onSaved={refetch}
+                          />
+                        </div>
                       </td>
                       {tableHeaders.map((h) => {
                         const v = row[h] ?? "";
@@ -1125,13 +1175,24 @@ function DashboardContent({
                           </td>
                         );
                       })}
+                      <td className="px-4 py-2.5 text-left whitespace-nowrap no-print">
+                        <div className="flex items-center gap-1">
+                          <ViewRecordButton headers={headers} row={row} />
+                          <EditRecordButton
+                            sheetTitle={sheetTitle}
+                            headers={headers}
+                            row={row}
+                            onSaved={refetch}
+                          />
+                        </div>
+                      </td>
                     </motion.tr>
                   ))}
                 </AnimatePresence>
                 {pageRows.length === 0 && (
                   <tr>
                     <td
-                      colSpan={headers.length + 1}
+                      colSpan={tableHeaders.length + 3}
                       className="px-4 py-12 text-center text-muted-foreground text-sm"
                     >
                       Nenhum registro encontrado para os filtros aplicados.
@@ -1529,5 +1590,123 @@ function EditRecordButton({
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function ViewRecordButton({ headers, row }: { headers: string[]; row: Record<string, string> }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+        title="Visualizar registro"
+        aria-label="Visualizar registro"
+      >
+        <Eye className="h-3.5 w-3.5" />
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Pedido {row[headers[0] ?? ""] ?? ""}</DialogTitle>
+            <DialogDescription>Todas as informações deste pedido.</DialogDescription>
+          </DialogHeader>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2">
+            {headers.map((h, index) => (
+              <div key={h} className="rounded-lg border bg-muted/20 px-3 py-2">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  {index === 0 ? "Pedido" : h}
+                </dt>
+                <dd className="text-sm mt-0.5 break-words">
+                  {(row[h] ?? "").trim() || <span className="missing-field">Não preenchido</span>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+function BulkEditBar({
+  sheetTitle,
+  headers,
+  rows,
+  onClear,
+  onSaved,
+}: {
+  sheetTitle: string;
+  headers: string[];
+  rows: (Record<string, string> & { __rowIndex?: string })[];
+  onClear: () => void;
+  onSaved: () => void;
+}) {
+  const editable = headers.slice(1);
+  const defaultCol = editable.find((h) => /liberad/i.test(h)) ?? editable[0] ?? "";
+  const [column, setColumn] = useState(defaultCol);
+  const [value, setValue] = useState("");
+  const qc = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: async () => {
+      for (const row of rows) {
+        const rowIndex = Number(row.__rowIndex);
+        if (!rowIndex) continue;
+        const arr = headers.map((h) => (h === column ? value : (row[h] ?? "")));
+        await updateSheetRow({ data: { title: sheetTitle, rowIndex, values: arr } });
+      }
+    },
+    onSuccess: () => {
+      toast.success(`${rows.length} pedido(s) atualizado(s)!`);
+      qc.invalidateQueries({ queryKey: ["sheet", sheetTitle] });
+      onClear();
+      onSaved();
+    },
+    onError: (e: Error) => toast.error(`Erro ao atualizar: ${e.message}`),
+  });
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-4 py-3 no-print">
+      <span className="text-sm font-semibold text-cyan-700 dark:text-cyan-300">
+        {rows.length} selecionado(s)
+      </span>
+      <span className="text-sm text-muted-foreground">Definir</span>
+      <select
+        aria-label="Coluna"
+        value={column}
+        onChange={(e) => setColumn(e.target.value)}
+        className="h-8 rounded-md border bg-background px-2 text-sm"
+      >
+        {editable.map((h) => (
+          <option key={h} value={h}>
+            {h}
+          </option>
+        ))}
+      </select>
+      <span className="text-sm text-muted-foreground">como</span>
+      <Input
+        aria-label="Novo valor"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="ex.: TRUE, OK, SIM…"
+        className="h-8 w-44"
+      />
+      <Button
+        size="sm"
+        disabled={mutation.isPending || !column}
+        onClick={() => mutation.mutate()}
+        className="h-8 bg-gradient-to-r from-cyan-600 to-cyan-800 text-white"
+      >
+        {mutation.isPending ? "Aplicando…" : "Aplicar"}
+      </Button>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="h-8"
+        onClick={onClear}
+        disabled={mutation.isPending}
+      >
+        Limpar seleção
+      </Button>
+    </div>
   );
 }
