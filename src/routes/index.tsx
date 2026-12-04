@@ -1,3 +1,4 @@
+import { printOrders } from "@/lib/print-orders";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboardSession, validateDashboardLogin } from "@/lib/dashboard-login.functions";
@@ -54,6 +55,7 @@ import {
   ExternalLink,
   Plus,
   Pencil,
+  Printer,
 } from "lucide-react";
 
 import { getSheetData, listSheets, appendSheetRow, updateSheetRow } from "@/lib/sheets.functions";
@@ -1016,9 +1018,8 @@ function DashboardContent({
                   >
                     <button
                       onClick={() => {
-                        setIsPrintingAll(false);
                         setShowPrintOptions(false);
-                        setTimeout(() => window.print(), 100);
+                        printOrders(sheetTitle, headers, pageRows, "Página atual");
                       }}
                       className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-primary/10 transition-colors flex items-center justify-between"
                     >
@@ -1027,12 +1028,8 @@ function DashboardContent({
                     </button>
                     <button
                       onClick={() => {
-                        setIsPrintingAll(true);
                         setShowPrintOptions(false);
-                        setTimeout(() => {
-                          window.print();
-                          setIsPrintingAll(false);
-                        }, 100);
+                        printOrders(sheetTitle, headers, filtered, "Todos");
                       }}
                       className="w-full text-left px-3 py-2 rounded-lg text-sm hover:bg-primary/10 transition-colors flex items-center justify-between"
                     >
@@ -1697,6 +1694,14 @@ function BulkEditBar({
         className="h-8 bg-gradient-to-r from-cyan-600 to-cyan-800 text-white"
       >
         {mutation.isPending ? "Aplicando…" : "Aplicar"}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        className="h-8"
+        onClick={() => printOrders(sheetTitle, headers, rows, "Selecionados")}
+      >
+        <Printer className="h-3.5 w-3.5 mr-1" /> Imprimir selecionados
       </Button>
       <Button
         size="sm"
