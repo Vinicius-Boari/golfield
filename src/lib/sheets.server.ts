@@ -125,17 +125,20 @@ export async function fetchSheet(data: { title: string }, force = false) {
 }
 
 export async function appendRow(data: { title: string; values: string[] }) {
-  const range = `'${data.title.replace(/'/g, "''")}'!A1`;
-  const url = `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}/values/${range}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { ...headers(), "Content-Type": "application/json" },
-    body: JSON.stringify({ values: [data.values] }),
+  // Write right after the last filled row instead of relying on Sheets' table
+  // detection, which can insert at the top when the sheet has gaps or headers.
+  const quoted = data.title.replace(/'/g, "''");
+  const res0 = await fetchWithRetry(
+    `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}/values/'${quoted}'!A1:Z`,
+    "Values fetch",
+  );
+  const j = z.object({ values: z.array(z.array(z.string())).optional() }).parse(await res0.json());
+  const values = j.values ?? [];
+  let last = 0;
+  values.forEach((row, i) => {
+    if (row.some((v) => (v ?? "").trim() !== "")) last = i + 1;
   });
-  if (!res.ok) {
-    throw new Error(`Append failed ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  }
-  cache.delete(`data:${data.title}`);
+  await updateRow({ title: data.title, rowIndex: Math.max(last, 1) + 1, values: data.values });
   return { ok: true };
 }
 
