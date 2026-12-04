@@ -1,8 +1,16 @@
 // Clean, standalone print layout for orders (opens a print-only window).
 const esc = (v: string) =>
-  v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  v.replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!,
+  );
 
-export function printOrders(title: string, headers: string[], rows: Record<string, string>[], subtitle: string) {
+export function printOrders(
+  title: string,
+  headers: string[],
+  rows: Record<string, string>[],
+  subtitle: string,
+) {
   const w = window.open("", "_blank");
   if (!w) return false;
   const cols = headers.filter((h) => !h.startsWith("__"));
@@ -11,7 +19,8 @@ export function printOrders(title: string, headers: string[], rows: Record<strin
     .map((r) => `<tr>${cols.map((h) => `<td>${esc((r[h] ?? "").trim())}</td>`).join("")}</tr>`)
     .join("");
   const date = new Date().toLocaleString("pt-BR");
-  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>GolField - ${esc(title)}</title>
+  w.document
+    .write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>GolField - ${esc(title)}</title>
 <style>
 @page{size:A4 landscape;margin:10mm}
 *{box-sizing:border-box}
