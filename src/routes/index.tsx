@@ -66,6 +66,11 @@ import {
   createSheetMonth,
 } from "@/lib/sheets.functions";
 import { MONTH_HEADERS, monthSchema } from "@/lib/sheet-month";
+import { removeDashboardTab, restoreDashboardTab, visibleTabTitles } from "@/lib/dashboard-tabs";
+import {
+  AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
+} from "@/components/ui/alert-dialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -258,19 +263,21 @@ function DashboardPage() {
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [extraTabs, setExtraTabs] = useState<string[]>([]);
+  const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
   useEffect(() => {
     try {
       const raw: unknown = JSON.parse(localStorage.getItem("extra_tabs") ?? "[]");
       if (Array.isArray(raw) && raw.every((value) => typeof value === "string")) setExtraTabs(raw);
+      const hidden: unknown = JSON.parse(localStorage.getItem("hidden_tabs") ?? "[]");
+      if (Array.isArray(hidden) && hidden.every((value) => typeof value === "string")) setHiddenTabs(hidden);
     } catch {
       /* Ignore invalid saved tab preferences. */
     }
   }, []);
 
-  const BASE_TABS = ["ABRIL", "MAIO", "PEDIDOS DE MAIO"];
   const visibleTitles = useMemo(
-    () => [...BASE_TABS, ...extraTabs.map((t) => t.toUpperCase().trim())],
-    [extraTabs],
+    () => visibleTabTitles(extraTabs, hiddenTabs),
+    [extraTabs, hiddenTabs],
   );
 
   const availableSheets = useMemo(() => {
@@ -287,16 +294,22 @@ function DashboardPage() {
   const addExtraTab = (title: string) => {
     const up = title.toUpperCase().trim();
     if (visibleTitles.includes(up)) return;
-    const next = [...extraTabs, title];
-    setExtraTabs(next);
-    localStorage.setItem("extra_tabs", JSON.stringify(next));
+    const next = restoreDashboardTab(title, extraTabs, hiddenTabs);
+    setExtraTabs(next.extraTabs);
+    setHiddenTabs(next.hiddenTabs);
+    localStorage.setItem("extra_tabs", JSON.stringify(next.extraTabs));
+    localStorage.setItem("hidden_tabs", JSON.stringify(next.hiddenTabs));
     setActiveSheet(title);
   };
 
   const removeExtraTab = (title: string) => {
-    const next = extraTabs.filter((t) => t !== title);
-    setExtraTabs(next);
-    localStorage.setItem("extra_tabs", JSON.stringify(next));
+    const next = removeDashboardTab(title, extraTabs, hiddenTabs);
+    setExtraTabs(next.extraTabs);
+    setHiddenTabs(next.hiddenTabs);
+    localStorage.setItem("extra_tabs", JSON.stringify(next.extraTabs));
+    localStorage.setItem("hidden_tabs", JSON.stringify(next.hiddenTabs));
+    if (activeSheet === title || activeSheet === null) setActiveSheet(null);
+    toast.success(`Mês "${title}" removido do painel.`);
   };
 
   useEffect(() => {
@@ -312,14 +325,16 @@ function DashboardPage() {
         return;
       setActiveSheet(view.sheetTitle);
       if (!visibleTitles.includes(view.sheetTitle.toUpperCase().trim())) {
-        const next = [...extraTabs, view.sheetTitle];
-        setExtraTabs(next);
-        localStorage.setItem("extra_tabs", JSON.stringify(next));
+        const next = restoreDashboardTab(view.sheetTitle, extraTabs, hiddenTabs);
+        setExtraTabs(next.extraTabs);
+        setHiddenTabs(next.hiddenTabs);
+        localStorage.setItem("extra_tabs", JSON.stringify(next.extraTabs));
+        localStorage.setItem("hidden_tabs", JSON.stringify(next.hiddenTabs));
       }
     } catch {
       sessionStorage.removeItem("golfield_pending_view");
     }
-  }, [isAuthenticated, sheetsQuery.data, visibleTitles, extraTabs]);
+  }, [isAuthenticated, sheetsQuery.data, visibleTitles, extraTabs, hiddenTabs]);
 
   if (checkingLogin)
     return (
@@ -332,9 +347,8 @@ function DashboardPage() {
   }
 
   const current =
-    activeSheet ??
+    (availableSheets.some((sheet) => sheet.title === activeSheet) ? activeSheet : null) ??
     availableSheets[availableSheets.length - 1]?.title ??
-    sheetsQuery.data?.sheets[sheetsQuery.data.sheets.length - 1]?.title ??
     null;
 
   return (
@@ -345,7 +359,6 @@ function DashboardPage() {
           spreadsheetTitle={sheetsQuery.data?.title}
           sheets={sheetsQuery.data?.sheets ?? []}
           visibleTitles={visibleTitles}
-          extraTabs={extraTabs}
           onAddTab={addExtraTab}
           onRemoveTab={removeExtraTab}
           current={current}
@@ -368,8 +381,7 @@ function DashboardPage() {
               <SheetDashboard key={current} sheetTitle={current} />
             ) : (
               <div className="text-muted-foreground text-sm flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 animate-spin" />
-                Carregando planilhas…
+                {sheetsQuery.isPending ? "Carregando planilhas…" : "Nenhum mês no painel. Adicione um mês pelo botão +."}
               </div>
             )}
           </main>
@@ -383,7 +395,6 @@ function Sidebar({
   spreadsheetTitle,
   sheets,
   visibleTitles,
-  extraTabs,
   onAddTab,
   onRemoveTab,
   current,
@@ -394,7 +405,6 @@ function Sidebar({
   spreadsheetTitle?: string;
   sheets: { id: number; title: string; rowCount: number }[];
   visibleTitles: string[];
-  extraTabs: string[];
   onAddTab: (title: string) => void;
   onRemoveTab: (title: string) => void;
   current: string | null;
@@ -406,6 +416,7 @@ function Sidebar({
   const [createOpen, setCreateOpen] = useState(false);
   const [monthName, setMonthName] = useState("");
   const [createError, setCreateError] = useState("");
+  const [monthToRemove, setMonthToRemove] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const createMonthFn = useServerFn(createSheetMonth);
   const createMutation = useMutation({
@@ -547,13 +558,12 @@ function Sidebar({
           </div>
           {visibleSheets.map((s) => {
             const active = s.title === current;
-            const isExtra = extraTabs.includes(s.title);
             return (
               <div key={s.id} className="group relative">
                 <button
                   onClick={() => onSelect(s.title)}
                   className={cn(
-                    "w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm transition-all",
+                    "w-full flex items-center gap-2 pl-3 pr-10 py-2 rounded-lg text-sm transition-all",
                     active
                       ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
                       : "hover:bg-muted text-muted-foreground hover:text-foreground",
@@ -566,24 +576,24 @@ function Sidebar({
                   )}
                   <span className="truncate flex-1 text-left">{s.title.trim()}</span>
                 </button>
-                {isExtra && (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     onClick={(e) => {
                       e.stopPropagation();
-                      onRemoveTab(s.title);
+                      setMonthToRemove(s.title);
                     }}
                     className={cn(
-                      "absolute right-2 top-1/2 -translate-y-1/2 h-5 w-5 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity",
+                      "absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 rounded flex items-center justify-center",
                       active
-                        ? "text-primary-foreground hover:bg-white/20"
-                        : "text-muted-foreground hover:bg-muted-foreground/20",
+                        ? "text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground"
+                        : "text-muted-foreground hover:bg-muted hover:text-destructive",
                     )}
-                    aria-label="Remover aba"
-                    title="Remover aba"
+                    aria-label={`Excluir mês ${s.title}`}
+                    title="Excluir mês do painel"
                   >
                     <X className="h-3 w-3" />
-                  </button>
-                )}
+                  </Button>
               </div>
             );
           })}
@@ -610,6 +620,24 @@ function Sidebar({
           Sincronizando a cada 30s
         </div>
       </aside>
+      <AlertDialog open={monthToRemove !== null} onOpenChange={(value) => { if (!value) setMonthToRemove(null); }}>
+        <AlertDialogContent className="w-[calc(100%-2rem)] rounded-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir mês do painel?</AlertDialogTitle>
+            <AlertDialogDescription className="break-words">
+              Deseja remover o mês "{monthToRemove}" do painel? Os pedidos e dados na planilha serão preservados. Você poderá adicionar esse mês novamente pelo botão +.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => {
+                if (monthToRemove === null) return;
+                onRemoveTab(monthToRemove);
+                setMonthToRemove(null);
+              }}>Excluir mês</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <Dialog
         open={createOpen}
         onOpenChange={(value) => {
