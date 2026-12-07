@@ -1,4 +1,5 @@
 import { printOrders } from "@/lib/print-orders";
+import { displayBooleanValue, sheetValueFromDisplay } from "@/lib/boolean-labels";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboardSession, validateDashboardLogin } from "@/lib/dashboard-login.functions";
@@ -1076,9 +1077,7 @@ function DashboardContent({
                         </>
                       ) : (
                         options.map((o) => {
-                          let display = o;
-                          if (o.toUpperCase() === "TRUE") display = "SIM";
-                          if (o.toUpperCase() === "FALSE") display = "NÃO";
+                          const display = displayBooleanValue(o);
                           return (
                             <SelectItem key={o} value={o}>
                               {display}
@@ -1393,7 +1392,7 @@ function DashboardContent({
 }
 
 function CellRender({ value, header }: { value: string; header: string }) {
-  const v = value.trim();
+  const v = displayBooleanValue(value).trim();
   if (!v)
     return (
       <span
@@ -1549,7 +1548,7 @@ function AddRecordButton({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const row = headers.map((h) => values[h] ?? "");
+      const row = headers.map((h) => sheetValueFromDisplay(values[h] ?? ""));
       return appendSheetRow({ data: { title: sheetTitle, values: row } });
     },
     onSuccess: () => {
@@ -1651,14 +1650,14 @@ function EditRecordButton({
 
   const openDialog = () => {
     const init: Record<string, string> = {};
-    headers.forEach((h) => (init[h] = row[h] ?? ""));
+    headers.forEach((h) => (init[h] = displayBooleanValue(row[h] ?? "")));
     setValues(init);
     setOpen(true);
   };
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const arr = headers.map((h) => values[h] ?? "");
+      const arr = headers.map((h) => sheetValueFromDisplay(values[h] ?? ""));
       return updateSheetRow({ data: { title: sheetTitle, rowIndex, values: arr } });
     },
     onSuccess: () => {
@@ -1769,7 +1768,9 @@ function ViewRecordButton({ headers, row }: { headers: string[]; row: Record<str
                   {index === 0 ? "Pedido" : h}
                 </dt>
                 <dd className="text-sm mt-0.5 break-words">
-                  {(row[h] ?? "").trim() || <span className="missing-field">Não preenchido</span>}
+                  {displayBooleanValue(row[h] ?? "").trim() || (
+                    <span className="missing-field">Não preenchido</span>
+                  )}
                 </dd>
               </div>
             ))}
@@ -1803,7 +1804,9 @@ function BulkEditBar({
       for (const row of rows) {
         const rowIndex = Number(row.__rowIndex);
         if (!rowIndex) continue;
-        const arr = headers.map((h) => (h === column ? value : (row[h] ?? "")));
+        const arr = headers.map((h) =>
+          h === column ? sheetValueFromDisplay(value) : (row[h] ?? ""),
+        );
         await updateSheetRow({ data: { title: sheetTitle, rowIndex, values: arr } });
       }
     },
@@ -1838,7 +1841,7 @@ function BulkEditBar({
         aria-label="Novo valor"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        placeholder="ex.: TRUE, OK, SIM…"
+        placeholder="ex.: SIM, NÃO, OK…"
         className="h-8 w-full sm:w-44"
       />
       <Button

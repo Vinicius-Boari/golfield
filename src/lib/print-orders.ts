@@ -1,4 +1,6 @@
 // Clean, standalone print layout for orders (opens a print-only window).
+import { displayBooleanValue } from "@/lib/boolean-labels";
+
 const esc = (v: string) =>
   v.replace(
     /[&<>"']/g,
@@ -16,7 +18,7 @@ export function printOrders(
   const cols = headers.filter((h) => !h.startsWith("__"));
   const head = cols.map((h, i) => `<th>${esc(i === 0 ? "Pedido" : h)}</th>`).join("");
   const body = rows
-    .map((r) => `<tr>${cols.map((h) => `<td>${esc((r[h] ?? "").trim())}</td>`).join("")}</tr>`)
+    .map((r) => `<tr>${cols.map((h) => `<td>${esc(displayBooleanValue(r[h] ?? "").trim())}</td>`).join("")}</tr>`)
     .join("");
   const date = new Date().toLocaleString("pt-BR");
   w.document
