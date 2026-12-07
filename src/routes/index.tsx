@@ -58,7 +58,14 @@ import {
   Printer,
 } from "lucide-react";
 
-import { getSheetData, listSheets, appendSheetRow, updateSheetRow } from "@/lib/sheets.functions";
+import {
+  getSheetData,
+  listSheets,
+  appendSheetRow,
+  updateSheetRow,
+  createSheetMonth,
+} from "@/lib/sheets.functions";
+import { MONTH_HEADERS, monthSchema } from "@/lib/sheet-month";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -396,6 +403,36 @@ function Sidebar({
   onClose: () => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [monthName, setMonthName] = useState("");
+  const [createError, setCreateError] = useState("");
+  const queryClient = useQueryClient();
+  const createMonthFn = useServerFn(createSheetMonth);
+  const createMutation = useMutation({
+    mutationFn: (title: string) => createMonthFn({ data: { title } }),
+    onSuccess: async (month) => {
+      queryClient.setQueryData(
+        ["sheets"],
+        (
+          previous:
+            | { title: string; sheets: { id: number; title: string; rowCount: number }[] }
+            | undefined,
+        ) =>
+          previous
+            ? {
+                ...previous,
+                sheets: [...previous.sheets.filter((sheet) => sheet.id !== month.id), month],
+              }
+            : previous,
+      );
+      onAddTab(month.title);
+      setCreateOpen(false);
+      setMonthName("");
+      toast.success(`Mês "${month.title}" criado.`);
+      await queryClient.invalidateQueries({ queryKey: ["sheets"] });
+    },
+    onError: (error: Error) => setCreateError(error.message),
+  });
   const visibleSheets = sheets
     .filter((s) => visibleTitles.includes(s.title.toUpperCase().trim()))
     .sort(
@@ -457,15 +494,27 @@ function Sidebar({
           <div className="px-2 py-2 flex items-center gap-2">
             <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
               <PopoverTrigger asChild>
-                <button
-                  className="h-6 w-6 rounded-md flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-6 w-6 text-muted-foreground"
                   aria-label="Adicionar aba"
                   title="Adicionar aba"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                </button>
+                </Button>
               </PopoverTrigger>
               <PopoverContent side="right" align="start" className="w-64 p-2">
+                <Button
+                  className="w-full justify-start gap-2 mb-2"
+                  onClick={() => {
+                    setPickerOpen(false);
+                    setCreateError("");
+                    setCreateOpen(true);
+                  }}
+                >
+                  <Plus className="size-4" /> Criar novo mês
+                </Button>
                 <div className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground px-2 py-1.5">
                   Adicionar aba da planilha
                 </div>
@@ -561,6 +610,81 @@ function Sidebar({
           Sincronizando a cada 30s
         </div>
       </aside>
+      <Dialog
+        open={createOpen}
+        onOpenChange={(value) => {
+          if (!createMutation.isPending) setCreateOpen(value);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Criar novo mês</DialogTitle>
+            <DialogDescription>Nova aba na planilha GolField.</DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (createMutation.isPending) return;
+              const parsed = monthSchema.safeParse({ title: monthName });
+              if (!parsed.success) {
+                setCreateError(parsed.error.issues[0]?.message ?? "Confira o nome.");
+                return;
+              }
+              setCreateError("");
+              createMutation.mutate(parsed.data.title);
+            }}
+          >
+            <div className="space-y-2">
+              <label htmlFor="new-month-name" className="text-sm font-medium">
+                Nome do mês
+              </label>
+              <Input
+                id="new-month-name"
+                autoFocus
+                value={monthName}
+                onChange={(event) => setMonthName(event.target.value)}
+                maxLength={100}
+                placeholder="Ex.: JANEIRO 2027"
+                disabled={createMutation.isPending}
+              />
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Colunas</p>
+              <ol className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                {MONTH_HEADERS.map((header, index) => (
+                  <li key={header}>
+                    {index + 1}. {header}
+                  </li>
+                ))}
+              </ol>
+            </div>
+            {createError && (
+              <p role="alert" className="text-sm text-destructive break-words">
+                {createError}
+              </p>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={createMutation.isPending}
+                onClick={() => setCreateOpen(false)}
+              >
+                Cancelar
+              </Button>
+              <Button type="submit" disabled={createMutation.isPending || !monthName.trim()}>
+                {createMutation.isPending ? (
+                  <RefreshCw className="mr-2 size-4 animate-spin" />
+                ) : (
+                  <Plus className="mr-2 size-4" />
+                )}
+                {createMutation.isPending ? "Criando…" : "Criar mês"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -1,5 +1,6 @@
 import type { SheetMeta, SheetRow, SheetData } from "./sheets.functions";
 import { z } from "zod";
+import { monthCreationRequests, monthSchema } from "./sheet-month";
 
 const SPREADSHEET_ID = "1LoDg7FS0Aadc9WX-lPYHF8QNS3dfPWelAVPBccH-q4c";
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
@@ -87,6 +88,32 @@ export async function fetchSheets() {
     rowCount: s.properties.gridProperties?.rowCount ?? 0,
   }));
   return { title: j.properties?.title ?? "Planilha", sheets };
+}
+
+export async function createMonth(input: { title: string }) {
+  const { title } = monthSchema.parse(input);
+  cache.delete("list");
+  const existing = await fetchSheets();
+  if (
+    existing.sheets.some(
+      (sheet) => sheet.title.trim().toLocaleLowerCase("pt-BR") === title.toLocaleLowerCase("pt-BR"),
+    )
+  ) {
+    throw new Error("Já existe uma aba com esse nome. Escolha outro nome.");
+  }
+  let id = crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
+  id %= 2147483647;
+  while (existing.sheets.some((sheet) => sheet.id === id)) id = (id + 1) % 2147483647;
+  const response = await fetch(`${GATEWAY}/spreadsheets/${SPREADSHEET_ID}:batchUpdate`, {
+    method: "POST",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify({ requests: monthCreationRequests(title, id) }),
+  });
+  if (!response.ok) {
+    throw new Error(`Não foi possível criar o mês (${response.status}): ${await response.text()}`);
+  }
+  cache.delete("list");
+  return { title, id, rowCount: 1000 };
 }
 
 export function normalizeSheetHeaders(rawHeaders: string[]) {

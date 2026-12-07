@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { monthSchema } from "./sheet-month";
 
 export type SheetMeta = { id: number; title: string; rowCount: number };
 
@@ -14,6 +15,16 @@ export const listSheets = createServerFn({ method: "GET" }).handler(async () => 
   const { fetchSheets } = await import("./sheets.server");
   return fetchSheets();
 });
+
+export const createSheetMonth = createServerFn({ method: "POST" })
+  .inputValidator((input) => monthSchema.parse(input))
+  .handler(async ({ data }) => {
+    const { readDashboardSession } = await import("./dashboard-session.server");
+    const session = await readDashboardSession();
+    if (!session) throw new Error("Entre no painel para criar um mês.");
+    const { createMonth } = await import("./sheets.server");
+    return createMonth(data);
+  });
 
 export const getSheetData = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ title: z.string().min(1).max(200) }).parse(d))

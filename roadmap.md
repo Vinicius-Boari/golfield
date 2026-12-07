@@ -1,5 +1,7 @@
 # Chat de IA no GolField
 
+- [x] Criar meses pelo botão + com nome personalizado e cabeçalhos na ordem solicitada — 13 testes passaram; formulário conferido em computador e celular, com nomes inválidos e duplicados bloqueados; nenhuma aba de teste foi criada na planilha real.
+
 - [x] Usar sempre a primeira coluna de cada aba como Pedido na tabela, nos indicadores e na IA, preservando colunas com títulos repetidos — todas as abas conferidas; Novembro passou de 0 para 329 pedidos.
 - [x] Solicitar a publicação da correção da leitura dos pedidos.
 
