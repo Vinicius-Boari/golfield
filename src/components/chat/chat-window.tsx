@@ -150,26 +150,27 @@ export function ChatWindow({
   };
   return (
     <>
-      <header className="h-16 shrink-0 border-b px-4 md:px-7 flex items-center justify-between gap-3">
+      <header className="h-16 bg-card shrink-0 border-b px-4 md:px-7 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <img src="/golfield-assistant.svg" alt="" className="h-8 w-8" />
           <div>
-            <h1 className="font-semibold text-sm">GolField IA</h1>
-            <span className="text-xs text-muted-foreground">OpenAI</span>
+            <h1 className="font-bold text-sm">GolField IA</h1>
+            <span className="text-xs text-muted-foreground">Assistente operacional</span>
           </div>
         </div>
-        <div className="flex items-center gap-2 min-w-0">
-          <ShieldCheck className="size-4 text-muted-foreground shrink-0" />
-          <span className="hidden lg:inline text-xs text-muted-foreground">Privado</span>
+        <div className="flex items-center gap-2 min-w-0 rounded-md bg-success/10 text-success px-3 py-1.5">
+          <ShieldCheck className="size-4 shrink-0" />
+          <span className="hidden sm:inline text-xs font-medium">Privado</span>
         </div>
       </header>
       <Conversation className="min-h-0">
-        <ConversationContent className="max-w-3xl w-full mx-auto gap-6 px-4 md:px-8 py-8">
+        <ConversationContent className="max-w-4xl w-full mx-auto gap-8 px-4 md:px-10 py-10">
           {messages.length === 0 && (
             <ConversationEmptyState
               className="py-12"
               icon={<img src="/golfield-assistant.svg" alt="" className="h-14 w-14" />}
               title="GolField IA"
+              description=""
             />
           )}
           {messages
@@ -283,7 +284,7 @@ export function ChatWindow({
         </ConversationContent>
         <ConversationScrollButton />
       </Conversation>
-      <div className="shrink-0 max-w-3xl w-full mx-auto px-4 md:px-8 pt-2 pb-5">
+      <div className="shrink-0 max-w-4xl w-full mx-auto px-4 md:px-10 pt-3 pb-6">
         {access.isPending ? (
           <p className="text-sm text-muted-foreground flex items-center gap-2">
             <Loader2 className="size-4 animate-spin" />
@@ -294,9 +295,9 @@ export function ChatWindow({
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" size="sm" disabled={busy} className="gap-2">
+                  <Button variant="outline" size="sm" disabled={busy} className="gap-2 max-w-full h-auto min-h-9 py-2 bg-info/10 text-info border-info/30 hover:bg-info/20">
                     <CalendarRange className="size-4" />
-                    Meses: {selected.length ? selected.join(", ") : "nenhum"}
+                    <span className="whitespace-normal text-left">Meses: {selected.length ? selected.join(", ") : "nenhum"}</span>
                     <ChevronDown className="size-3.5 opacity-60" />
                   </Button>
                 </PopoverTrigger>
@@ -332,7 +333,7 @@ export function ChatWindow({
                 </PopoverContent>
               </Popover>
             </div>
-            <PromptInput onSubmit={({ text }) => ask(text)}>
+            <PromptInput className="rounded-lg border-border bg-card shadow-panel" onSubmit={({ text }) => ask(text)}>
               <PromptInputTextarea
                 ref={textarea}
                 autoFocus

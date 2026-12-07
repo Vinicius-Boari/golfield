@@ -1,5 +1,9 @@
 # Chat de IA no GolField
 
+- [x] Renovar o visual do painel e de todas as abas de meses, preservando filtros, seleção e pedidos.
+- [x] Renovar chat, login, configurações e janelas com o mesmo visual.
+- [x] Conferir fluxos existentes em computador e celular, nos modos claro e escuro — 22 testes passaram; Maio, Abril, busca, seleção, visualização, criação de mês, configurações e conversa com seleção múltipla conferidos; nenhum pedido alterado e nenhuma chamada de IA realizada.
+
 - [x] Liberar exclusão de qualquer mês do painel com confirmação, preservando a planilha e permitindo adicioná-lo novamente — 6 testes passaram; cancelamento, exclusão, persistência e restauração conferidos com login real em computador e celular.
 
 - [x] Criar meses pelo botão + com nome personalizado e cabeçalhos na ordem solicitada — 13 testes passaram; formulário conferido em computador e celular, com nomes inválidos e duplicados bloqueados; nenhuma aba de teste foi criada na planilha real.

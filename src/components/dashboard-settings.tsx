@@ -28,7 +28,7 @@ export function DashboardSettings() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="ghost" className="w-full justify-start gap-3 text-muted-foreground">
+        <Button variant="ghost" className="w-full h-10 justify-start gap-3 text-muted-foreground">
           <Settings className="size-4" />
           Configurações
         </Button>
@@ -118,7 +118,7 @@ function ChatgptConnection() {
         )}
       </div>
 
-      <dl className="divide-y text-sm">
+      <dl className="divide-y border-y text-sm">
         <div className="flex flex-wrap justify-between gap-2 py-3">
           <dt className="text-muted-foreground">Conta ChatGPT</dt>
           <dd className="min-w-0 truncate">{data?.email ?? (connected ? "Conta conectada" : "Nenhuma conta autorizada")}</dd>

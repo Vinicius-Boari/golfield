@@ -39,6 +39,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/lib/utils";
 
 type Thread = Awaited<ReturnType<typeof listChatThreads>>[number];
@@ -102,14 +103,14 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
       )}
       <aside
         className={cn(
-          "w-64 shrink-0 bg-chat-panel border-r flex flex-col z-50 fixed inset-y-0 left-0 transition-transform md:static md:translate-x-0",
+          "w-72 shrink-0 bg-chat-panel border-r flex flex-col z-50 fixed inset-y-0 left-0 transition-transform md:static md:translate-x-0",
           open ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex items-center gap-3 px-5 h-20 shrink-0">
+        <div className="flex items-center gap-3 px-5 h-20 shrink-0 border-b mb-4">
           <img src="/golfield-assistant.svg" alt="" className="h-9 w-9" />
           <div>
-            <div className="font-semibold">GolField IA</div>
+            <div className="font-extrabold">GolField IA</div>
             <div className="text-xs text-muted-foreground">Conversas</div>
           </div>
           <Button
@@ -124,19 +125,20 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
         </div>
         <div className="px-4 pb-4 space-y-2">
           <Button
-            className="w-full justify-start"
+            className="w-full h-10 justify-start"
             onClick={() => creation.mutate()}
             disabled={creation.isPending}
           >
             {creation.isPending ? <Loader2 className="animate-spin" /> : <Plus />}Nova conversa
           </Button>
-          <Button variant="ghost" className="w-full justify-start" asChild>
+          <Button variant="ghost" className="w-full h-10 justify-start" asChild>
             <Link to="/">
               <ArrowLeft />
               Voltar ao painel
             </Link>
           </Button>
         </div>
+        <div className="px-6 pb-3 text-xs font-semibold text-muted-foreground">CONVERSAS</div>
         <nav aria-label="Histórico de conversas" className="flex-1 overflow-y-auto px-3 space-y-1">
           {threads.length === 0 && (
             <p className="p-3 text-sm text-muted-foreground">Nenhuma conversa ainda.</p>
@@ -146,7 +148,7 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
               key={thread.id}
               className={cn(
                 "group flex items-center rounded-md",
-                threadId === thread.id && "bg-accent text-accent-foreground",
+                threadId === thread.id && "bg-accent text-primary font-semibold",
               )}
             >
               <Link
@@ -210,8 +212,8 @@ export function ChatWorkspace({ threadId, children }: { threadId?: string; child
             </Button>
           )}
         </nav>
-        <div className="border-t p-4 flex items-center gap-2">
-          <div className="min-w-0 flex-1 text-xs text-muted-foreground truncate">GolField</div>
+        <div className="border-t p-4 flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-muted-foreground">GolField</span><ThemeToggle />
         </div>
       </aside>
       <div className="min-w-0 flex-1 flex flex-col">

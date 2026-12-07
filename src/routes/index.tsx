@@ -173,11 +173,11 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="max-w-md w-full glass p-8 rounded-3xl border border-white/10 shadow-2xl space-y-8"
+        className="max-w-md w-full glass p-8 rounded-lg border border-border shadow-panel space-y-8"
       >
         <div className="text-center space-y-2">
-          <div className="h-16 w-16 bg-gradient-to-br from-cyan-600 to-cyan-800 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-cyan-900/20">
-            <Lock className="h-8 w-8 text-white" />
+          <div className="h-16 w-16 bg-primary rounded-lg flex items-center justify-center mx-auto mb-4 shadow-lg ">
+            <Lock className="h-8 w-8 text-primary-foreground" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight">GolField</h1>
           <p className="text-muted-foreground">Área Restrita</p>
@@ -192,7 +192,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="Seu usuário"
-                className="pl-10 h-12 rounded-xl bg-background/50 border-white/10 focus:ring-cyan-500/20"
+                className="pl-10 h-12 rounded-lg bg-background/50 border-border focus:ring-primary/20"
                 required
               />
             </div>
@@ -207,16 +207,16 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Sua senha"
-                className="pl-10 h-12 rounded-xl bg-background/50 border-white/10 focus:ring-cyan-500/20"
+                className="pl-10 h-12 rounded-lg bg-background/50 border-border focus:ring-primary/20"
                 required
               />
-              <button
+              <Button variant="ghost"
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -233,7 +233,7 @@ function LoginPage({ onLogin }: { onLogin: () => void }) {
           <Button
             type="submit"
             disabled={loggingIn}
-            className="w-full h-12 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-800 hover:from-cyan-700 hover:to-cyan-900 text-white font-bold shadow-lg shadow-cyan-900/20 transition-all active:scale-95"
+            className="w-full h-12 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-bold shadow-lg  transition-all active:scale-95"
           >
             Entrar no Painel
           </Button>
@@ -374,7 +374,7 @@ function DashboardPage() {
           <Header onMenu={() => setSidebarOpen(true)} sheetTitle={current} />
           <main className="px-4 md:px-8 pb-16 pt-6 space-y-6">
             {sheetsQuery.isError ? (
-              <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
+              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
                 Erro ao conectar: {(sheetsQuery.error as Error).message}
               </div>
             ) : current ? (
@@ -462,7 +462,7 @@ function Sidebar({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/40 z-40 lg:hidden"
+            className="fixed inset-0 bg-overlay z-40 lg:hidden"
             onClick={onClose}
           />
         )}
@@ -470,13 +470,13 @@ function Sidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-72 glass border-r flex flex-col transition-transform duration-300",
+          "fixed inset-y-0 left-0 z-50 w-72 bg-sidebar border-r flex flex-col transition-transform duration-300",
           open ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
       >
         <div className="flex items-center justify-between px-6 py-5 border-b">
           <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-cyan-600 to-cyan-800 flex items-center justify-center text-white shadow-lg shadow-cyan-900/20">
+            <div className="h-9 w-9 rounded-lg bg-primary flex items-center justify-center text-primary-foreground shadow-lg ">
               <Database className="h-4 w-4" />
             </div>
             <div>
@@ -486,13 +486,13 @@ function Sidebar({
               </div>
             </div>
           </div>
-          <button
+          <Button variant="ghost"
             className="lg:hidden text-muted-foreground"
             onClick={onClose}
-            aria-label="Close sidebar"
+            aria-label="Fechar menu"
           >
             <X className="h-5 w-5" />
-          </button>
+          </Button>
         </div>
 
         <div className="px-4 py-4 space-y-1 flex-1 overflow-y-auto scrollbar-thin">
@@ -536,7 +536,7 @@ function Sidebar({
                     </div>
                   ) : (
                     addableSheets.map((s) => (
-                      <button
+                      <Button variant="ghost"
                         key={s.id}
                         onClick={() => {
                           onAddTab(s.title);
@@ -546,7 +546,7 @@ function Sidebar({
                       >
                         <Plus className="h-3.5 w-3.5 opacity-60 shrink-0" />
                         <span className="truncate flex-1">{s.title.trim()}</span>
-                      </button>
+                      </Button>
                     ))
                   )}
                 </div>
@@ -560,12 +560,12 @@ function Sidebar({
             const active = s.title === current;
             return (
               <div key={s.id} className="group relative">
-                <button
+                <Button variant="ghost"
                   onClick={() => onSelect(s.title)}
                   className={cn(
                     "w-full flex items-center gap-2 pl-3 pr-10 py-2 rounded-lg text-sm transition-all",
                     active
-                      ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
+                      ? "bg-accent text-primary font-semibold"
                       : "hover:bg-muted text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -575,7 +575,7 @@ function Sidebar({
                     <Circle className="h-3.5 w-3.5 shrink-0 opacity-40" />
                   )}
                   <span className="truncate flex-1 text-left">{s.title.trim()}</span>
-                </button>
+                </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -586,7 +586,7 @@ function Sidebar({
                     className={cn(
                       "absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 rounded flex items-center justify-center",
                       active
-                        ? "text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground"
+                        ? "text-primary hover:bg-primary/10 hover:text-destructive"
                         : "text-muted-foreground hover:bg-muted hover:text-destructive",
                     )}
                     aria-label={`Excluir mês ${s.title}`}
@@ -614,8 +614,8 @@ function Sidebar({
         </div>
         <div className="px-6 py-4 border-t text-[11px] text-muted-foreground flex items-center gap-2">
           <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
           </span>
           Sincronizando a cada 30s
         </div>
@@ -719,23 +719,24 @@ function Sidebar({
 
 function Header({ onMenu, sheetTitle }: { onMenu: () => void; sheetTitle: string | null }) {
   return (
-    <header className="sticky top-0 z-30 glass border-b">
+    <header className="sticky top-0 z-30 bg-card border-b">
       <div className="flex items-center gap-3 px-4 md:px-8 h-16">
-        <button
+        <Button variant="ghost"
           className="lg:hidden text-muted-foreground"
           onClick={onMenu}
-          aria-label="Open sidebar"
+          aria-label="Abrir menu"
         >
           <Menu className="h-5 w-5" />
-        </button>
+        </Button>
         <div className="flex items-center gap-2 min-w-0">
           <LayoutDashboard className="h-4 w-4 text-muted-foreground shrink-0" />
-          <h1 className="font-semibold tracking-tight truncate">
+          <span className="hidden sm:inline text-sm text-muted-foreground">Operações /</span>
+          <span className="font-semibold truncate">
             {sheetTitle?.trim() ?? "Painel"}
-          </h1>
+          </span>
           <Badge
             variant="secondary"
-            className="hidden sm:inline-flex ml-2 text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-none"
+            className="hidden sm:inline-flex ml-2 text-[10px] font-medium bg-success/10 text-success text-success border-none"
           >
             <Activity className="h-3 w-3 mr-1" /> Sincronizado
           </Badge>
@@ -758,7 +759,7 @@ function SheetDashboard({ sheetTitle }: { sheetTitle: string }) {
   if (dataQuery.isLoading) return <LoadingSkeleton />;
   if (dataQuery.error)
     return (
-      <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
         Erro ao carregar: {(dataQuery.error as Error).message}
       </div>
     );
@@ -981,51 +982,59 @@ function DashboardContent({
   };
 
   return (
-    <div ref={reportRef} className={cn("space-y-6", isGeneratingPdf && "pdf-mode")}>
+    <div ref={reportRef} className={cn("space-y-7", isGeneratingPdf && "pdf-mode")}>
+      <div className="flex flex-wrap items-end justify-between gap-3 no-print">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground">VISÃO OPERACIONAL</p>
+          <h1 className="text-3xl font-extrabold">Pedidos · {sheetTitle.trim()}</h1>
+        </div>
+        <span className="text-xs text-muted-foreground flex items-center gap-2"><span className="size-2 rounded-full bg-success" /> Google Sheets</span>
+      </div>
       {/* KPI strip */}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
         <KpiCard
           label="Total de Pedidos"
           value={totalRecords.toLocaleString("pt-BR")}
           icon={<Database className="h-4 w-4" />}
-          accent="from-cyan-600 to-cyan-800"
+          accent="text-primary bg-primary/10"
         />
         <KpiCard
           label="Liberado"
           value={countLiberados.toLocaleString("pt-BR")}
           delta={`${completion}% de aproveitamento`}
           icon={<CheckCircle2 className="h-4 w-4" />}
-          accent="from-emerald-500 to-teal-400"
+          accent="text-success bg-success/10"
           progress={completion}
         />
         <KpiCard
           label="Não Liberado"
           value={countNaoLiberados.toLocaleString("pt-BR")}
           icon={<X className="h-4 w-4" />}
-          accent="from-red-500 to-orange-400"
+          accent="text-destructive bg-destructive/10"
         />
         <KpiCard
           label="Entregue"
           value={countOk.toLocaleString("pt-BR")}
           icon={<Box className="h-4 w-4" />}
-          accent="from-blue-500 to-indigo-400"
+          accent="text-info bg-info/10"
         />
       </div>
 
       {/* Filters + Table */}
-      <div className="glass rounded-2xl p-4 md:p-6 shadow-xl shadow-black/5">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
+      <section className="space-y-4">
+        <div className="flex items-center gap-2 border-b pb-3"><Filter className="size-4 text-primary" /><h2 className="text-sm font-bold">Filtros e pedidos</h2></div>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 mb-5">
           <div className="flex flex-col gap-1.5 lg:col-span-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Pesquisar em tudo..."
+                placeholder="Buscar pedido, cliente, nota fiscal…"
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                className="pl-9 h-10 rounded-xl border-muted-foreground/20 focus:ring-primary/20"
+                className="pl-9 h-10 rounded-lg border-muted-foreground/20 focus:ring-primary/20"
               />
             </div>
           </div>
@@ -1055,7 +1064,7 @@ function DashboardContent({
                       setPage(1);
                     }}
                   >
-                    <SelectTrigger className="h-10 rounded-xl border-muted-foreground/20">
+                    <SelectTrigger className="h-10 rounded-lg border-muted-foreground/20">
                       <SelectValue placeholder={`Filtrar ${colName}`} />
                     </SelectTrigger>
                     <SelectContent className="max-h-[300px]">
@@ -1096,7 +1105,7 @@ function DashboardContent({
                   setDateFromEntrada(e.target.value);
                   setPage(1);
                 }}
-                className="h-10 rounded-xl border-muted-foreground/20"
+                className="h-10 rounded-lg border-muted-foreground/20"
               />
               <Input
                 type="date"
@@ -1105,7 +1114,7 @@ function DashboardContent({
                   setDateToEntrada(e.target.value);
                   setPage(1);
                 }}
-                className="h-10 rounded-xl border-muted-foreground/20"
+                className="h-10 rounded-lg border-muted-foreground/20"
               />
             </div>
           </div>
@@ -1122,7 +1131,7 @@ function DashboardContent({
                   setDateFromSaida(e.target.value);
                   setPage(1);
                 }}
-                className="h-10 rounded-xl border-muted-foreground/20"
+                className="h-10 rounded-lg border-muted-foreground/20"
               />
               <Input
                 type="date"
@@ -1131,7 +1140,7 @@ function DashboardContent({
                   setDateToSaida(e.target.value);
                   setPage(1);
                 }}
-                className="h-10 rounded-xl border-muted-foreground/20"
+                className="h-10 rounded-lg border-muted-foreground/20"
               />
             </div>
           </div>
@@ -1157,7 +1166,7 @@ function DashboardContent({
                 onClick={() => setShowPrintOptions(!showPrintOptions)}
                 className="h-8 px-4 rounded-lg border-muted-foreground/20 hover:bg-muted bg-primary/5 text-primary hover:text-primary hover:bg-primary/10"
               >
-                <Activity className="h-3.5 w-3.5 mr-1" /> Relatório / Imprimir
+                <Printer className="h-3.5 w-3.5 mr-1" /> Imprimir
               </Button>
 
               <AnimatePresence>
@@ -1166,9 +1175,9 @@ function DashboardContent({
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: 10 }}
-                    className="absolute right-0 mt-2 w-48 glass rounded-xl border border-white/10 shadow-2xl z-50 p-2 space-y-1"
+                    className="absolute right-0 mt-2 w-48 glass rounded-lg border border-border shadow-panel z-50 p-2 space-y-1"
                   >
-                    <button
+                    <Button variant="ghost"
                       onClick={() => {
                         setShowPrintOptions(false);
                         printOrders(sheetTitle, headers, pageRows, "Página atual");
@@ -1177,8 +1186,8 @@ function DashboardContent({
                     >
                       <span>Página Atual</span>
                       <span className="text-[10px] opacity-50">Apenas esta pág.</span>
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="ghost"
                       onClick={() => {
                         setShowPrintOptions(false);
                         printOrders(sheetTitle, headers, filtered, "Todos");
@@ -1187,7 +1196,7 @@ function DashboardContent({
                     >
                       <span>Tudo</span>
                       <span className="text-[10px] opacity-50">Todas as pág.</span>
-                    </button>
+                    </Button>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -1196,7 +1205,7 @@ function DashboardContent({
             <Button
               size="sm"
               variant="outline"
-              className="h-8 px-4 rounded-lg border-muted-foreground/20 hover:bg-muted bg-emerald-500/5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-500/10"
+              className="h-8 px-4 rounded-lg border-muted-foreground/20 hover:bg-muted bg-success/5 text-success hover:text-success hover:bg-success/10"
               onClick={() => {
                 const spreadsheetId = "1LoDg7FS0Aadc9WX-lPYHF8QNS3dfPWelAVPBccH-q4c";
                 window.open(
@@ -1241,9 +1250,9 @@ function DashboardContent({
             onSaved={refetch}
           />
         )}
-        <div className="rounded-xl border bg-card overflow-hidden">
+        <div className="rounded-lg border bg-card overflow-hidden">
           <div className="overflow-x-auto scrollbar-thin">
-            <table className="w-full text-sm">
+            <table className="dashboard-table w-full text-sm">
               <thead className="bg-muted/40">
                 <tr>
                   <th className="px-3 py-3 w-8 no-print">
@@ -1252,7 +1261,7 @@ function DashboardContent({
                       aria-label="Selecionar todos desta página"
                       checked={allPageSelected}
                       onChange={togglePage}
-                      className="h-4 w-4 accent-cyan-600 cursor-pointer"
+                      className="h-4 w-4 accent-primary cursor-pointer"
                     />
                   </th>
                   <th className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap no-print">
@@ -1299,7 +1308,7 @@ function DashboardContent({
                           aria-label={`Selecionar pedido ${row[headers[0] ?? ""] ?? ""}`}
                           checked={selectedRows.has(row.__rowIndex ?? "")}
                           onChange={() => toggleRow(row.__rowIndex ?? "")}
-                          className="h-4 w-4 accent-cyan-600 cursor-pointer"
+                          className="h-4 w-4 accent-primary cursor-pointer"
                         />
                       </td>
                       <td className="px-4 py-2.5 text-left whitespace-nowrap no-print">
@@ -1378,7 +1387,7 @@ function DashboardContent({
             </div>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -1397,13 +1406,13 @@ function CellRender({ value, header }: { value: string; header: string }) {
     );
   if (/^(ok|true|sim|liberad|conclu|entregue)/i.test(v))
     return (
-      <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20">
+      <Badge className="bg-success/15 text-success text-success border-success/20 hover:bg-success/20">
         {v}
       </Badge>
     );
   if (/^(false|nao|não|pendente|atras)/i.test(v))
     return (
-      <Badge variant="outline" className="border-amber-500/30 text-amber-700 dark:text-amber-300">
+      <Badge variant="outline" className="border-warning/30 text-warning text-warning">
         {v}
       </Badge>
     );
@@ -1436,28 +1445,22 @@ function KpiCard({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className="glass rounded-2xl p-5 relative overflow-hidden shadow-xl shadow-black/5"
+      className="rounded-lg border bg-card p-5 relative overflow-hidden"
     >
-      <div
-        className={cn(
-          "absolute -top-12 -right-12 h-32 w-32 rounded-full bg-gradient-to-br opacity-20 blur-2xl",
-          accent,
-        )}
-      />
       <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground truncate">
+        <span className="text-xs font-semibold text-muted-foreground">
           {label}
         </span>
         <div
           className={cn(
-            "h-8 w-8 rounded-lg bg-gradient-to-br text-white flex items-center justify-center",
+            "h-9 w-9 rounded-lg flex items-center justify-center",
             accent,
           )}
         >
           {icon}
         </div>
       </div>
-      <div className="text-3xl font-bold tracking-tight tabular-nums">{value}</div>
+      <div className="text-3xl font-extrabold tabular-nums">{value}</div>
       {delta && (
         <div className="mt-1.5 text-xs text-muted-foreground flex items-center gap-1">
           <ArrowUpRight className="h-3 w-3" />
@@ -1470,7 +1473,7 @@ function KpiCard({
             initial={{ width: 0 }}
             animate={{ width: `${progress}%` }}
             transition={{ duration: 0.6, ease: "easeOut" }}
-            className={cn("h-full rounded-full bg-gradient-to-r", accent)}
+            className="h-full rounded-full bg-success"
           />
         </div>
       )}
@@ -1494,7 +1497,7 @@ function ChartCard({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3 }}
-      className={cn("glass rounded-2xl p-5 shadow-xl shadow-black/5", className)}
+      className={cn("glass rounded-lg p-5 shadow-panel", className)}
     >
       <div className="mb-4">
         <div className="text-sm font-semibold">{title}</div>
@@ -1518,15 +1521,15 @@ function LoadingSkeleton() {
     <div className="space-y-6 animate-pulse">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="h-28 rounded-2xl bg-muted/40" />
+          <div key={i} className="h-28 rounded-lg bg-muted/40" />
         ))}
       </div>
       <div className="grid lg:grid-cols-3 gap-4">
-        <div className="h-72 rounded-2xl bg-muted/40 lg:col-span-2" />
-        <div className="h-72 rounded-2xl bg-muted/40" />
-        <div className="h-64 rounded-2xl bg-muted/40 lg:col-span-3" />
+        <div className="h-72 rounded-lg bg-muted/40 lg:col-span-2" />
+        <div className="h-72 rounded-lg bg-muted/40" />
+        <div className="h-64 rounded-lg bg-muted/40 lg:col-span-3" />
       </div>
-      <div className="h-96 rounded-2xl bg-muted/40" />
+      <div className="h-96 rounded-lg bg-muted/40" />
     </div>
   );
 }
@@ -1563,8 +1566,7 @@ function AddRecordButton({
     <>
       <Button
         size="sm"
-        variant="outline"
-        className="h-8 px-4 rounded-lg border-muted-foreground/20 bg-cyan-500/5 text-cyan-600 hover:text-cyan-700 hover:bg-cyan-500/10"
+        className="h-9 px-4"
         onClick={() => setOpen(true)}
       >
         <Plus className="h-3.5 w-3.5 mr-1" /> Adicionar registro
@@ -1611,7 +1613,7 @@ function AddRecordButton({
               <Button
                 type="submit"
                 disabled={mutation.isPending}
-                className="bg-gradient-to-r from-cyan-600 to-cyan-800 text-white"
+                className="bg-primary text-primary-foreground"
               >
                 {mutation.isPending ? (
                   <>
@@ -1672,14 +1674,14 @@ function EditRecordButton({
 
   return (
     <>
-      <button
+      <Button variant="ghost"
         onClick={openDialog}
         className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
         title="Editar registro"
       >
         <Pencil className="h-3 w-3" />
         Editar
-      </button>
+      </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
@@ -1722,7 +1724,7 @@ function EditRecordButton({
               <Button
                 type="submit"
                 disabled={mutation.isPending}
-                className="bg-gradient-to-r from-cyan-600 to-cyan-800 text-white"
+                className="bg-primary text-primary-foreground"
               >
                 {mutation.isPending ? (
                   <>
@@ -1746,14 +1748,14 @@ function ViewRecordButton({ headers, row }: { headers: string[]; row: Record<str
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
+      <Button variant="ghost"
         onClick={() => setOpen(true)}
         className="inline-flex items-center justify-center h-7 w-7 rounded-md text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
         title="Visualizar registro"
         aria-label="Visualizar registro"
       >
         <Eye className="h-3.5 w-3.5" />
-      </button>
+      </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
@@ -1762,7 +1764,7 @@ function ViewRecordButton({ headers, row }: { headers: string[]; row: Record<str
           </DialogHeader>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2">
             {headers.map((h, index) => (
-              <div key={h} className="rounded-lg border bg-muted/20 px-3 py-2">
+              <div key={h} className="border-b px-1 py-3">
                 <dt className="text-xs font-medium text-muted-foreground">
                   {index === 0 ? "Pedido" : h}
                 </dt>
@@ -1814,8 +1816,8 @@ function BulkEditBar({
     onError: (e: Error) => toast.error(`Erro ao atualizar: ${e.message}`),
   });
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-cyan-500/40 bg-cyan-500/10 px-4 py-3 no-print">
-      <span className="text-sm font-semibold text-cyan-700 dark:text-cyan-300">
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-info/40 bg-info/10 px-4 py-3 no-print">
+      <span className="text-sm font-semibold text-info">
         {rows.length} selecionado(s)
       </span>
       <span className="text-sm text-muted-foreground">Definir</span>
@@ -1837,13 +1839,13 @@ function BulkEditBar({
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="ex.: TRUE, OK, SIM…"
-        className="h-8 w-44"
+        className="h-8 w-full sm:w-44"
       />
       <Button
         size="sm"
         disabled={mutation.isPending || !column}
         onClick={() => mutation.mutate()}
-        className="h-8 bg-gradient-to-r from-cyan-600 to-cyan-800 text-white"
+        className="h-8 bg-primary text-primary-foreground"
       >
         {mutation.isPending ? "Aplicando…" : "Aplicar"}
       </Button>

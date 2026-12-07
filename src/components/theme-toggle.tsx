@@ -6,10 +6,10 @@ export function ThemeToggle() {
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
-    // Force dark mode automatically
-    setDark(true);
-    document.documentElement.classList.add("dark");
-    localStorage.setItem("theme", "dark");
+    const saved = localStorage.getItem("theme");
+    const next = saved === "dark" || (saved !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    setDark(next);
+    document.documentElement.classList.toggle("dark", next);
   }, []);
 
   const toggle = () => {
@@ -20,7 +20,7 @@ export function ThemeToggle() {
   };
 
   return (
-    <Button variant="ghost" size="icon" onClick={toggle} aria-label="Toggle theme">
+    <Button variant="ghost" size="icon" onClick={toggle} aria-label={dark ? "Ativar modo claro" : "Ativar modo escuro"} title={dark ? "Ativar modo claro" : "Ativar modo escuro"}>
       {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </Button>
   );

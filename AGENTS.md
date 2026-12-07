@@ -1,5 +1,7 @@
 # Project architecture
 
+- All dashboard months and chat screens share the semantic global theme and shared controls; use neutral surfaces, role-based status colors and unframed page sections so visual updates remain consistent without changing sheet logic.
+
 - Dashboard tab removal is a confirmed, reversible browser preference for every tab, including defaults; never delete Sheets data when removing a dashboard tab.
 
 - Keep spreadsheet gateway operations in `sheets.server.ts` and expose RPC wrappers in `sheets.functions.ts`; server-to-server callers must not invoke RPC stubs.
