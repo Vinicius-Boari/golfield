@@ -1,6 +1,11 @@
 import type { SheetMeta, SheetRow, SheetData } from "./sheets.functions";
 import { z } from "zod";
-import { monthCreationRequests, monthSchema } from "./sheet-month";
+import {
+  canonicalSheetHeader,
+  monthCreationRequests,
+  monthSchema,
+  visibleSheetHeaders,
+} from "./sheet-month";
 
 const SPREADSHEET_ID = "1LoDg7FS0Aadc9WX-lPYHF8QNS3dfPWelAVPBccH-q4c";
 const GATEWAY = "https://connector-gateway.lovable.dev/google_sheets/v4";
@@ -118,8 +123,18 @@ export async function createMonth(input: { title: string }) {
 
 export function normalizeSheetHeaders(rawHeaders: string[]) {
   const seen = new Map<string, number>();
+  const hasExplicitPedido = rawHeaders
+    .slice(1)
+    .some((header) => canonicalSheetHeader(header) === "PEDIDO");
   return rawHeaders.map((header, index) => {
-    const base = index === 0 ? "Pedido" : header.trim() || `Col ${index + 1}`;
+    const firstHeader = index === 0 ? canonicalSheetHeader(header, 0) : null;
+    const base =
+      firstHeader === "E. PEDIDO"
+        ? firstHeader
+        : index === 0 && !hasExplicitPedido
+          ? "PEDIDO"
+          : ((index === 0 ? null : canonicalSheetHeader(header, index)) ?? header.trim()) ||
+            `Col ${index + 1}`;
     const key = base.toLocaleLowerCase("pt-BR");
     const occurrence = (seen.get(key) ?? 0) + 1;
     seen.set(key, occurrence);
@@ -135,7 +150,7 @@ export async function fetchSheet(data: { title: string }, force = false) {
   const j = z.object({ values: z.array(z.array(z.string())).optional() }).parse(raw);
   const values = j.values ?? [];
   if (values.length === 0) {
-    return { title: data.title, headers: [], rows: [] } satisfies SheetData;
+    return { title: data.title, headers: [], sourceHeaders: [], rows: [] } satisfies SheetData;
   }
   const rawHeaders = normalizeSheetHeaders(values[0]);
   const rows: SheetRow[] = values.slice(1).map((r, i) => {
@@ -148,7 +163,12 @@ export async function fetchSheet(data: { title: string }, force = false) {
   const filtered = rows.filter((r) =>
     Object.entries(r).some(([k, v]) => k !== "__rowIndex" && v && v.trim() !== ""),
   );
-  return { title: data.title, headers: rawHeaders, rows: filtered } satisfies SheetData;
+  return {
+    title: data.title,
+    headers: visibleSheetHeaders(rawHeaders),
+    sourceHeaders: rawHeaders,
+    rows: filtered,
+  } satisfies SheetData;
 }
 
 export async function appendRow(data: { title: string; values: string[] }) {

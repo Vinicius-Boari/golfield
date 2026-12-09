@@ -16,7 +16,7 @@ export function printOrders(
   const w = window.open("", "_blank");
   if (!w) return false;
   const cols = headers.filter((h) => !h.startsWith("__"));
-  const head = cols.map((h, i) => `<th>${esc(i === 0 ? "Pedido" : h)}</th>`).join("");
+  const head = cols.map((h) => `<th>${esc(h)}</th>`).join("");
   const body = rows
     .map((r) => `<tr>${cols.map((h) => `<td>${esc(displayBooleanValue(r[h] ?? "").trim())}</td>`).join("")}</tr>`)
     .join("");

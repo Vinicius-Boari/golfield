@@ -16,7 +16,8 @@ export const dashboardViewSchema = z.object({
 });
 export type DashboardView = z.infer<typeof dashboardViewSchema>;
 export function orderColumns(headers: string[]) {
-  return headers.slice(0, 1);
+  const explicit = headers.find((header) => header.trim().toUpperCase() === "PEDIDO");
+  return [explicit ?? headers[0]].filter((header): header is string => Boolean(header));
 }
 
 export function validOrderRows(headers: string[], rows: Record<string, string>[]) {
@@ -31,7 +32,9 @@ export function filterDashboardRows(
   let result = validOrderRows(headers, rows);
   if (view.search.trim())
     result = result.filter((row) =>
-      Object.values(row).some((v) => v.toLowerCase().includes(view.search.toLowerCase())),
+      headers.some((column) =>
+        (row[column] ?? "").toLowerCase().includes(view.search.toLowerCase()),
+      ),
     );
   for (const [column, value] of Object.entries(view.filters)) {
     if (!value || value === "__all__") continue;
@@ -83,7 +86,9 @@ export function dashboardMetrics(headers: string[], rows: Record<string, string>
   const cols = classifyColumns(headers, rows);
   const statusCol =
     headers.find((h) => /status|ok|liberad|conferenc/i.test(h)) ?? cols.categoricalCols[0];
-  const okCol = headers.find((h) => h.toUpperCase().trim() === "OK");
+  const deliveredCol =
+    headers.find((h) => h.toUpperCase().trim() === "ENTREGUE") ??
+    headers.find((h) => h.toUpperCase().trim() === "OK");
   const liberado = rows.filter((r) =>
     ["TRUE", "VERDADEIRO", "OK", "SIM"].includes((r[statusCol ?? ""] ?? "").toUpperCase().trim()),
   ).length;
@@ -91,6 +96,12 @@ export function dashboardMetrics(headers: string[], rows: Record<string, string>
     total: rows.length,
     liberado,
     naoLiberado: rows.length - liberado,
-    entregue: okCol ? rows.filter((r) => (r[okCol] ?? "").toUpperCase().trim() === "OK").length : 0,
+    entregue: deliveredCol
+      ? rows.filter((r) =>
+          ["OK", "SIM", "TRUE", "VERDADEIRO"].includes(
+            (r[deliveredCol] ?? "").toUpperCase().trim(),
+          ),
+        ).length
+      : 0,
   };
 }

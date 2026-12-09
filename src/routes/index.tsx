@@ -771,6 +771,7 @@ function SheetDashboard({ sheetTitle }: { sheetTitle: string }) {
   return (
     <DashboardContent
       headers={dataQuery.data.headers}
+      sourceHeaders={dataQuery.data.sourceHeaders}
       rows={dataQuery.data.rows}
       sheetTitle={sheetTitle}
       lastUpdated={dataQuery.dataUpdatedAt}
@@ -782,6 +783,7 @@ function SheetDashboard({ sheetTitle }: { sheetTitle: string }) {
 
 function DashboardContent({
   headers,
+  sourceHeaders,
   rows,
   sheetTitle,
   lastUpdated,
@@ -789,6 +791,7 @@ function DashboardContent({
   refetch,
 }: {
   headers: string[];
+  sourceHeaders: string[];
   rows: Record<string, string>[];
   sheetTitle: string;
   lastUpdated: number;
@@ -849,10 +852,7 @@ function DashboardContent({
 
   const validRows = useMemo(() => validOrderRows(headers, rows), [headers, rows]);
   const pedidoColumns = useMemo(() => orderColumns(headers), [headers]);
-  const tableHeaders = useMemo(
-    () => [...pedidoColumns, ...headers.filter((header) => !pedidoColumns.includes(header))],
-    [headers, pedidoColumns],
-  );
+  const tableHeaders = headers;
   const view = useMemo(
     () =>
       dashboardViewSchema.parse({
@@ -919,15 +919,21 @@ function DashboardContent({
 
   const statusCol =
     headers.find((h) => /status|ok|liberad|conferenc/i.test(h)) ?? cols.categoricalCols[0];
-  const okCol = headers.find((h) => h.toUpperCase().trim() === "OK");
+  const deliveredCol =
+    headers.find((h) => h.toUpperCase().trim() === "ENTREGUE") ??
+    headers.find((h) => h.toUpperCase().trim() === "OK");
 
   const countLiberados = filtered.filter((r) => {
     const val = (r[statusCol] ?? "").toUpperCase().trim();
     return val === "TRUE" || val === "VERDADEIRO" || val === "OK" || val === "SIM";
   }).length;
 
-  const countOk = okCol
-    ? filtered.filter((r) => (r[okCol] ?? "").toUpperCase().trim() === "OK").length
+  const countOk = deliveredCol
+    ? filtered.filter((r) =>
+        ["OK", "SIM", "TRUE", "VERDADEIRO"].includes(
+          (r[deliveredCol] ?? "").toUpperCase().trim(),
+        ),
+      ).length
     : 0;
 
   const countNaoLiberados = filtered.length - countLiberados;
@@ -1158,7 +1164,12 @@ function DashboardContent({
           </Button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <AddRecordButton sheetTitle={sheetTitle} headers={headers} onAdded={refetch} />
+            <AddRecordButton
+              sheetTitle={sheetTitle}
+              headers={headers}
+              sourceHeaders={sourceHeaders}
+              onAdded={refetch}
+            />
 
             <div className="relative">
               <Button
@@ -1246,6 +1257,7 @@ function DashboardContent({
           <BulkEditBar
             sheetTitle={sheetTitle}
             headers={headers}
+            sourceHeaders={sourceHeaders}
             rows={rows.filter((r) => selectedRows.has(r.__rowIndex ?? ""))}
             onClear={() => setSelectedRows(new Set())}
             onSaved={refetch}
@@ -1306,7 +1318,7 @@ function DashboardContent({
                       <td className="px-3 py-2.5 no-print">
                         <input
                           type="checkbox"
-                          aria-label={`Selecionar pedido ${row[headers[0] ?? ""] ?? ""}`}
+                          aria-label={`Selecionar pedido ${row[pedidoColumns[0] ?? ""] ?? ""}`}
                           checked={selectedRows.has(row.__rowIndex ?? "")}
                           onChange={() => toggleRow(row.__rowIndex ?? "")}
                           className="h-4 w-4 accent-primary cursor-pointer"
@@ -1318,6 +1330,7 @@ function DashboardContent({
                           <EditRecordButton
                             sheetTitle={sheetTitle}
                             headers={headers}
+                            sourceHeaders={sourceHeaders}
                             row={row}
                             onSaved={refetch}
                           />
@@ -1340,6 +1353,7 @@ function DashboardContent({
                           <EditRecordButton
                             sheetTitle={sheetTitle}
                             headers={headers}
+                            sourceHeaders={sourceHeaders}
                             row={row}
                             onSaved={refetch}
                           />
@@ -1538,10 +1552,12 @@ function LoadingSkeleton() {
 function AddRecordButton({
   sheetTitle,
   headers,
+  sourceHeaders,
   onAdded,
 }: {
   sheetTitle: string;
   headers: string[];
+  sourceHeaders: string[];
   onAdded: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -1550,7 +1566,9 @@ function AddRecordButton({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const row = headers.map((h) => sheetValueFromDisplay(values[h] ?? ""));
+      const row = sourceHeaders.map((h) =>
+        headers.includes(h) ? sheetValueFromDisplay(values[h] ?? "") : "",
+      );
       return appendSheetRow({ data: { title: sheetTitle, values: row } });
     },
     onSuccess: () => {
@@ -1589,11 +1607,9 @@ function AddRecordButton({
             }}
             className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2"
           >
-            {headers.map((h, index) => (
+            {headers.map((h) => (
               <div key={h} className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">
-                  {index === 0 ? "Pedido" : h}
-                </label>
+                <label className="text-xs font-medium text-muted-foreground">{h}</label>
                 <Input
                   value={values[h] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [h]: e.target.value }))}
@@ -1637,11 +1653,13 @@ function AddRecordButton({
 function EditRecordButton({
   sheetTitle,
   headers,
+  sourceHeaders,
   row,
   onSaved,
 }: {
   sheetTitle: string;
   headers: string[];
+  sourceHeaders: string[];
   row: Record<string, string> & { __rowIndex?: string };
   onSaved: () => void;
 }) {
@@ -1659,7 +1677,9 @@ function EditRecordButton({
 
   const mutation = useMutation({
     mutationFn: async () => {
-      const arr = headers.map((h) => sheetValueFromDisplay(values[h] ?? ""));
+      const arr = sourceHeaders.map((h) =>
+        headers.includes(h) ? sheetValueFromDisplay(values[h] ?? "") : (row[h] ?? ""),
+      );
       return updateSheetRow({ data: { title: sheetTitle, rowIndex, values: arr } });
     },
     onSuccess: () => {
@@ -1700,11 +1720,9 @@ function EditRecordButton({
             }}
             className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2"
           >
-            {headers.map((h, index) => (
+            {headers.map((h) => (
               <div key={h} className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">
-                  {index === 0 ? "Pedido" : h}
-                </label>
+                <label className="text-xs font-medium text-muted-foreground">{h}</label>
                 <Input
                   value={values[h] ?? ""}
                   onChange={(e) => setValues((v) => ({ ...v, [h]: e.target.value }))}
@@ -1760,15 +1778,13 @@ function ViewRecordButton({ headers, row }: { headers: string[]; row: Record<str
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Pedido {row[headers[0] ?? ""] ?? ""}</DialogTitle>
+            <DialogTitle>Pedido {row[orderColumns(headers)[0] ?? ""] ?? ""}</DialogTitle>
             <DialogDescription>Todas as informações deste pedido.</DialogDescription>
           </DialogHeader>
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2">
-            {headers.map((h, index) => (
+            {headers.map((h) => (
               <div key={h} className="border-b px-1 py-3">
-                <dt className="text-xs font-medium text-muted-foreground">
-                  {index === 0 ? "Pedido" : h}
-                </dt>
+                <dt className="text-xs font-medium text-muted-foreground">{h}</dt>
                 <dd className="text-sm mt-0.5 break-words">
                   {displayBooleanValue(row[h] ?? "").trim() || (
                     <span className="missing-field">Não preenchido</span>
@@ -1786,17 +1802,19 @@ function ViewRecordButton({ headers, row }: { headers: string[]; row: Record<str
 function BulkEditBar({
   sheetTitle,
   headers,
+  sourceHeaders,
   rows,
   onClear,
   onSaved,
 }: {
   sheetTitle: string;
   headers: string[];
+  sourceHeaders: string[];
   rows: (Record<string, string> & { __rowIndex?: string })[];
   onClear: () => void;
   onSaved: () => void;
 }) {
-  const editable = headers.slice(1);
+  const editable = headers.filter((header) => header.trim().toUpperCase() !== "PEDIDO");
   const defaultCol = editable.find((h) => /liberad/i.test(h)) ?? editable[0] ?? "";
   const [column, setColumn] = useState(defaultCol);
   const [value, setValue] = useState("");
@@ -1806,7 +1824,7 @@ function BulkEditBar({
       for (const row of rows) {
         const rowIndex = Number(row.__rowIndex);
         if (!rowIndex) continue;
-        const arr = headers.map((h) =>
+        const arr = sourceHeaders.map((h) =>
           h === column ? sheetValueFromDisplay(value) : (row[h] ?? ""),
         );
         await updateSheetRow({ data: { title: sheetTitle, rowIndex, values: arr } });

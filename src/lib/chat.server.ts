@@ -287,8 +287,13 @@ async function executeTool(
       throw new Error("Registro não encontrado. Consulte o pedido antes de editar.");
     if (input.kind === "add" && input.rowIndex !== null)
       throw new Error("Um novo registro não deve ter índice de linha.");
-    const before = sheet.headers.map((header) => row?.[header] ?? "");
-    const values = applyFieldChanges(sheet.headers, before, input.changes);
+    const before = sheet.sourceHeaders.map((header) => row?.[header] ?? "");
+    const visibleBefore = sheet.headers.map((header) => row?.[header] ?? "");
+    const visibleValues = applyFieldChanges(sheet.headers, visibleBefore, input.changes);
+    const values = sheet.sourceHeaders.map((header) => {
+      const visibleIndex = sheet.headers.indexOf(header);
+      return visibleIndex >= 0 ? (visibleValues[visibleIndex] ?? "") : (row?.[header] ?? "");
+    });
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: action, error } = await supabaseAdmin
       .from("chat_actions")
@@ -299,7 +304,7 @@ async function executeTool(
         kind: input.kind,
         row_index: input.rowIndex,
         before_values: input.kind === "edit" ? before : null,
-        values: { headers: sheet.headers, row: values },
+        values: { headers: sheet.sourceHeaders, row: values },
       })
       .select("id")
       .single();
@@ -348,13 +353,13 @@ export async function confirmAction(identity: ChatIdentity, actionId: string, co
   try {
     const payload = actionValuesSchema.parse(action.values);
     const sheet = await checkedSheet(action.sheet_title, true);
-    if (JSON.stringify(sheet.headers) !== JSON.stringify(payload.headers))
+    if (JSON.stringify(sheet.sourceHeaders) !== JSON.stringify(payload.headers))
       throw new Error("As colunas da planilha mudaram. Peça uma nova alteração à IA.");
     if (action.kind === "edit") {
       const row = sheet.rows.find((r) => Number(r.__rowIndex) === action.row_index);
       if (
         !row ||
-        JSON.stringify(sheet.headers.map((h) => row[h] ?? "")) !==
+        JSON.stringify(sheet.sourceHeaders.map((h) => row[h] ?? "")) !==
           JSON.stringify(action.before_values)
       )
         throw new Error("Este registro mudou na planilha. Consulte novamente antes de editar.");

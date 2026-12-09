@@ -5,9 +5,11 @@ import {
   dashboardViewSchema,
   filterDashboardRows,
   validOrderRows,
+  orderColumns,
   dashboardMetrics,
 } from "./dashboard-view";
 import { normalizeSheetHeaders } from "./sheets.server";
+import { visibleSheetHeaders } from "./sheet-month";
 
 describe("GolField chat rules", () => {
   it("keeps authorization only until the next midnight in Brasilia", () => {
@@ -86,12 +88,24 @@ describe("GolField chat rules", () => {
   });
   it("keeps the first column as Pedido even when another column has the same title", () => {
     assert.deepEqual(normalizeSheetHeaders(["CLIENTE", "NF", "LIBERADO", "CLIENTE", "CLIENTE"]), [
-      "Pedido",
+      "PEDIDO",
       "NF",
       "LIBERADO",
       "CLIENTE",
       "CLIENTE (2)",
     ]);
+  });
+  it("keeps E. PEDIDO separate when normalizing the new spreadsheet layout", () => {
+    assert.deepEqual(normalizeSheetHeaders(["E. PEDIDO", "PEDIDO", "CLIENTE"]), [
+      "E. PEDIDO",
+      "PEDIDO",
+      "CLIENTE",
+    ]);
+  });
+  it("uses an existing PEDIDO column instead of renaming another first column", () => {
+    const normalized = normalizeSheetHeaders(["Col 1", "PEDIDO", "CLIENTE"]);
+    assert.deepEqual(normalized, ["Col 1", "PEDIDO", "CLIENTE"]);
+    assert.deepEqual(visibleSheetHeaders(normalized), ["PEDIDO", "CLIENTE"]);
   });
   it("always reads the first column as Pedido, whatever its title", () => {
     const rows = [
@@ -105,17 +119,26 @@ describe("GolField chat rules", () => {
   it("does not count other filled fields as an order", () => {
     assert.equal(validOrderRows(["CLIENTE", "NF"], [{ CLIENTE: "Ana", NF: "550" }]).length, 0);
   });
-  it("counts Entregue from the OK column", () => {
+  it("counts Entregue from the requested ENTREGUE column", () => {
     assert.equal(
       dashboardMetrics(
-        ["PEDIDO", "LIBERADO", "OK"],
+        ["PEDIDO", "LIBERADO", "ENTREGUE"],
         [
-          { PEDIDO: "102", LIBERADO: "TRUE", OK: "OK" },
-          { PEDIDO: "103", LIBERADO: "FALSE", OK: "" },
+          { PEDIDO: "102", LIBERADO: "TRUE", ENTREGUE: "SIM" },
+          { PEDIDO: "103", LIBERADO: "FALSE", ENTREGUE: "" },
         ],
       ).entregue,
       1,
     );
+  });
+  it("uses PEDIDO, not E. PEDIDO, to identify and count orders", () => {
+    const headers = ["E. PEDIDO", "PEDIDO", "CLIENTE"];
+    const rows = [
+      { "E. PEDIDO": "999", PEDIDO: "", CLIENTE: "Sem número" },
+      { "E. PEDIDO": "", PEDIDO: "102", CLIENTE: "Ana" },
+    ];
+    assert.deepEqual(orderColumns(headers), ["PEDIDO"]);
+    assert.deepEqual(validOrderRows(headers, rows), [rows[1]]);
   });
   it("retains text and tool results in the saved message parts", () => {
     const message = chatMessageSchema.parse({

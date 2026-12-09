@@ -1,5 +1,7 @@
 # Chat de IA no GolField
 
+- [x] Aplicar a nova ordem de 16 colunas aos meses atuais e futuros, incluindo L. Separação e L. Entrega; ocultar colunas ausentes ou antigas sem apagar dados e preservar edições, impressão e IA — 49 testes passaram e os 13 meses reais foram conferidos em leitura.
+
 - [x] Renovar o visual do painel e de todas as abas de meses, preservando filtros, seleção e pedidos.
 - [x] Renovar chat, login, configurações e janelas com o mesmo visual.
 - [x] Conferir fluxos existentes em computador e celular, nos modos claro e escuro — 22 testes passaram; Maio, Abril, busca, seleção, visualização, criação de mês, configurações e conversa com seleção múltipla conferidos; nenhum pedido alterado e nenhuma chamada de IA realizada.
