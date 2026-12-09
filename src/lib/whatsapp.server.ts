@@ -97,6 +97,8 @@ export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
   let providerId: string | null = null;
   let failure: string | null = null;
   let viaTemplate = false;
+  // What the person reads in the panel; the full provider answer stays in the send history.
+  let shown: string | null = null;
   try {
     let templateStatus = schedule.template_status;
     if (schedule.template_name && templateStatus !== "APPROVED" && templateStatus !== "REJECTED") {
@@ -118,7 +120,11 @@ export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
       const id = record(list(record(result.json)["messages"])[0])["id"];
       if (typeof id === "string") providerId = id;
       else failure = "O WhatsApp não confirmou o envio.";
-    } else failure = `Envio recusado (${result.status}): ${result.text.slice(0, 600)}`;
+    } else {
+      failure = `Envio recusado (${result.status}): ${result.text.slice(0, 600)}`;
+      const code = record(record(result.json)["error"])["code"];
+      shown = failureText(code, `O WhatsApp recusou o envio (erro ${typeof code === "number" ? code : result.status}).`);
+    }
   } catch (error) {
     failure = error instanceof Error ? error.message : "Falha ao enviar.";
   }
@@ -134,12 +140,12 @@ export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
   if (logError) console.error("whatsapp_messages insert failed", logError);
   const { error: updateError } = await db
     .from("whatsapp_schedules")
-    .update({ last_sent_at: now, last_status: status, last_error: failure })
+    .update({ last_sent_at: now, last_status: status, last_error: shown ?? failure })
     .eq("id", schedule.id);
   if (updateError) console.error("whatsapp_schedules update failed", updateError);
   // A delivery status can arrive before the message id is saved: apply any that were waiting.
   if (providerId) await processPendingEvents(db, 10);
-  return { ok: !failure, error: failure };
+  return { ok: !failure, error: shown ?? failure };
 }
 
 export async function runDueSchedules(db: Db, now = new Date()) {
