@@ -241,6 +241,16 @@
   .missing-field {
     animation: none;
   }
+  .orders-table-top-scroll {
+    display: none;
+  }
+  .orders-table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .dashboard-table thead th {
+    position: static;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -256,6 +266,21 @@
   input[type="checkbox"] { accent-color: var(--primary); }
   input[type="date"] { min-width: 0; }
   .dark { color-scheme: dark; }
+}
+.orders-table-top-scroll {
+  height: 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+.orders-table-scroll {
+  max-height: calc(100dvh - 4rem);
+}
+.dashboard-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in oklab, var(--muted) 88%, var(--card));
+  box-shadow: 0 1px 0 var(--border);
 }
 .dashboard-table tbody tr:nth-child(even) { background: color-mix(in oklab, var(--muted) 35%, var(--card)); }
 .dashboard-table tbody tr:hover { background: var(--accent); }

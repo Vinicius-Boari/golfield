@@ -816,6 +816,30 @@ function DashboardContent({
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [showPdfOptions, setShowPdfOptions] = useState(false);
   const reportRef = useRef<HTMLDivElement>(null);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const topScrollRef = useRef<HTMLDivElement>(null);
+  const topScrollContentRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const tableScroll = tableScrollRef.current;
+    const topScroll = topScrollRef.current;
+    const topContent = topScrollContentRef.current;
+    if (!tableScroll || !topScroll || !topContent) return;
+    const updateWidth = () => {
+      topContent.style.width = `${tableScroll.scrollWidth}px`;
+      topScroll.scrollLeft = tableScroll.scrollLeft;
+    };
+    updateWidth();
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(tableScroll);
+    const table = tableScroll.querySelector("table");
+    if (table) observer.observe(table);
+    window.addEventListener("resize", updateWidth);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateWidth);
+    };
+  }, [headers, rows.length, page, isPrintingAll, isGeneratingPdf]);
 
   const handleDownloadPdf = async (all: boolean) => {
     setIsGeneratingPdf(true);
@@ -1264,7 +1288,38 @@ function DashboardContent({
           />
         )}
         <div className="rounded-lg border bg-card overflow-hidden">
-          <div className="overflow-x-auto scrollbar-thin">
+          <div
+            ref={topScrollRef}
+            className="orders-table-top-scroll overflow-x-auto overflow-y-hidden scrollbar-thin no-print"
+            role="region"
+            aria-label="Rolagem horizontal superior da tabela"
+            tabIndex={0}
+            style={isPrintingAll || isGeneratingPdf ? { display: "none" } : undefined}
+            onScroll={(event) => {
+              if (tableScrollRef.current)
+                tableScrollRef.current.scrollLeft = event.currentTarget.scrollLeft;
+            }}
+          >
+            <div
+              ref={topScrollContentRef}
+              className="h-px"
+              style={{ height: 1 }}
+              aria-hidden="true"
+            />
+          </div>
+          <div
+            ref={tableScrollRef}
+            className="orders-table-scroll overflow-auto scrollbar-thin"
+            style={
+              isPrintingAll || isGeneratingPdf
+                ? { maxHeight: "none", overflow: "visible" }
+                : undefined
+            }
+            onScroll={(event) => {
+              if (topScrollRef.current)
+                topScrollRef.current.scrollLeft = event.currentTarget.scrollLeft;
+            }}
+          >
             <table className="dashboard-table w-full text-sm">
               <thead className="bg-muted/40">
                 <tr>
