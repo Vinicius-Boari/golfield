@@ -2,7 +2,7 @@
 
 - [x] Corrigir o cabeçalho para permanecer abaixo da barra do painel ao rolar a página, mantendo a rolagem superior fixa e sincronizada — conferido com login real, alinhamento das colunas, rolagem nos dois sentidos e ordenação no cabeçalho.
 
-- [x] Aplicar a nova ordem de 16 colunas aos meses atuais e futuros, incluindo L. Separação e L. Entrega; ocultar colunas ausentes ou antigas sem apagar dados e preservar edições, impressão e IA — 49 testes passaram e os 13 meses reais foram conferidos em leitura.
+- [x] Restaurar todas as colunas e a ordem original de dezembro e dos meses anteriores; usar a ordem de 16 colunas somente na criação dos próximos meses — dezembro, novembro e maio conferidos no painel, 49 testes passaram, nenhum pedido alterado.
 
 - [x] Renovar o visual do painel e de todas as abas de meses, preservando filtros, seleção e pedidos.
 - [x] Renovar chat, login, configurações e janelas com o mesmo visual.

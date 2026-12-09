@@ -7,7 +7,7 @@ export type SheetMeta = { id: number; title: string; rowCount: number };
 export type SheetRow = Record<string, string> & { __rowIndex: string };
 export type SheetData = {
   title: string;
-  /** Visible columns, in the dashboard's canonical order. */
+  /** All existing columns, in their real spreadsheet order. */
   headers: string[];
   /** Every physical column, in its real spreadsheet order, used for safe writes. */
   sourceHeaders: string[];

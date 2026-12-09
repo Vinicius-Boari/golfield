@@ -42,7 +42,7 @@ describe("Criação e ordem dos meses", () => {
     });
   });
 
-  test("ordena meses atuais, reconhece grafias antigas e oculta colunas fora da lista", () => {
+  test("mantém todas as colunas antigas na ordem original, incluindo ENVIO DO P e OK", () => {
     const headers = [
       "Pedido",
       "NF",
@@ -62,21 +62,24 @@ describe("Criação e ordem dos meses", () => {
     ];
     assert.deepEqual(visibleSheetHeaders(normalizeSheetHeaders(headers)), [
       "PEDIDO",
-      "CLIENTE",
+      "NF",
+      "ENVIO DO P",
       "LIBERADO",
+      "CLIENTE",
       "IMPRESSO",
       "R. SEPARAÇÃO",
       "CONFERÊNCIA",
       "VOLUME",
-      "NF",
-      "ENVIO",
       "ENTREGADOR",
-      "TRANSPORTADORA",
+      "ENVIO",
+      "OK",
+      "FATURADO",
       "ENTREGUE",
+      "TRANSPORTADORA",
     ]);
   });
 
-  test("mantém E. PEDIDO antes de PEDIDO e omite colunas ausentes", () => {
+  test("não adiciona colunas ausentes a uma planilha existente", () => {
     assert.deepEqual(
       visibleSheetHeaders(["E. PEDIDO", "PEDIDO", "L. ENTREGA", "OBSERVAÇÃO"]),
       ["E. PEDIDO", "PEDIDO", "L. ENTREGA", "OBSERVAÇÃO"],

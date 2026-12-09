@@ -38,19 +38,9 @@ export function canonicalSheetHeader(header: string, index = 1) {
   return canonicalByAlias.get(alias) ?? null;
 }
 
-/**
- * Current months keep all their physical data, but only known columns are shown,
- * in the exact requested order. Missing columns are simply omitted.
- */
+/** Existing sheets retain every column in physical order; only creation uses MONTH_HEADERS. */
 export function visibleSheetHeaders(headers: string[]) {
-  const byCanonicalName = new Map<string, string>();
-  headers.forEach((header) => {
-    const canonical = canonicalSheetHeader(header);
-    if (canonical && !byCanonicalName.has(canonical)) byCanonicalName.set(canonical, header);
-  });
-  return MONTH_HEADERS.map((canonical) => byCanonicalName.get(canonical)).filter(
-    (header): header is string => Boolean(header),
-  );
+  return [...headers];
 }
 
 export const monthSchema = z.object({

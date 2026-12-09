@@ -105,7 +105,7 @@ describe("GolField chat rules", () => {
   it("uses an existing PEDIDO column instead of renaming another first column", () => {
     const normalized = normalizeSheetHeaders(["Col 1", "PEDIDO", "CLIENTE"]);
     assert.deepEqual(normalized, ["Col 1", "PEDIDO", "CLIENTE"]);
-    assert.deepEqual(visibleSheetHeaders(normalized), ["PEDIDO", "CLIENTE"]);
+    assert.deepEqual(visibleSheetHeaders(normalized), ["Col 1", "PEDIDO", "CLIENTE"]);
   });
   it("always reads the first column as Pedido, whatever its title", () => {
     const rows = [
