@@ -179,23 +179,28 @@ function WhatsappPanel() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="wa-ddd">Número de WhatsApp</Label>
-          <div className="grid grid-cols-[auto_4.5rem_minmax(0,1fr)] gap-2">
+          <div className="grid grid-cols-[auto_5rem_minmax(0,1fr)] gap-2">
             <span className="h-9 px-3 rounded-md border bg-muted text-sm font-medium flex items-center">+55</span>
-            <Input
-              id="wa-ddd"
-              aria-label="DDD"
-              placeholder="DDD"
-              inputMode="numeric"
-              maxLength={2}
-              value={form.ddd}
-              onChange={(e) => set({ ddd: e.target.value.replace(/\D/g, "").slice(0, 2) })}
-            />
+            <div className="relative">
+              <span aria-hidden className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">(</span>
+              <Input
+                id="wa-ddd"
+                aria-label="DDD"
+                placeholder="DDD"
+                inputMode="numeric"
+                maxLength={2}
+                className="px-5 text-center"
+                value={form.ddd}
+                onChange={(e) => set({ ddd: e.target.value.replace(/\D/g, "").slice(0, 2) })}
+              />
+              <span aria-hidden className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">)</span>
+            </div>
             <Input
               aria-label="Número"
-              placeholder="Número"
+              placeholder="XXXXX-XXXX"
               inputMode="numeric"
-              maxLength={9}
-              value={form.number}
+              maxLength={10}
+              value={form.number.length > 5 ? `${form.number.slice(0, 5)}-${form.number.slice(5)}` : form.number}
               onChange={(e) => set({ number: e.target.value.replace(/\D/g, "").slice(0, 9) })}
             />
           </div>
