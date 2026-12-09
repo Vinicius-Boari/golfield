@@ -741,16 +741,16 @@ function Header({ onMenu, onToggleSidebar, sidebarCollapsed, sheetTitle }: {
     <header className="sticky top-0 z-30 bg-card border-b">
       <div className="flex items-center gap-3 px-4 md:px-8 h-16">
         <Button
-          variant="ghost"
-          size="icon"
-          className="hidden lg:inline-flex shrink-0 text-muted-foreground"
+          variant="outline"
+          className="hidden lg:inline-flex shrink-0 gap-2 border-primary/30 bg-primary/10 text-primary font-semibold hover:bg-primary/20 hover:text-primary"
           onClick={onToggleSidebar}
           aria-label={sidebarCollapsed ? "Mostrar menu lateral" : "Esconder menu lateral"}
           title={sidebarCollapsed ? "Mostrar menu lateral" : "Esconder menu lateral"}
           aria-controls="dashboard-sidebar"
           aria-expanded={!sidebarCollapsed}
         >
-          <Menu className="h-5 w-5" />
+          {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          <span>{sidebarCollapsed ? "Mostrar menu lateral" : "Esconder menu lateral"}</span>
         </Button>
         <Button variant="ghost"
           className="lg:hidden text-muted-foreground"
