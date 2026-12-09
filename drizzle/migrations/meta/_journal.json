@@ -36,6 +36,13 @@
       "when": 1796233877947,
       "tag": "0004_report_read_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796816403549,
+      "tag": "0005_create_whatsapp_schedules",
+      "breakpoints": true
     }
   ]
 }

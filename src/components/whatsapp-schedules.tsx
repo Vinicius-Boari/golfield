@@ -1,0 +1,384 @@
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, Loader2, MessageCircle, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  deleteWhatsappSchedule,
+  listWhatsappSchedules,
+  saveWhatsappSchedule,
+  sendWhatsappScheduleNow,
+  setWhatsappScheduleActive,
+} from "@/lib/whatsapp.functions";
+import {
+  INTERVAL_UNITS,
+  UNIT_LABELS,
+  formatPhone,
+  scheduleSchema,
+  type IntervalUnit,
+} from "@/lib/whatsapp-schedule";
+
+const queryKey = ["whatsapp-schedules"] as const;
+type Schedule = Awaited<ReturnType<typeof listWhatsappSchedules>>["schedules"][number];
+type FormState = {
+  id?: string;
+  name: string;
+  ddd: string;
+  number: string;
+  message: string;
+  startAt: string;
+  intervalValue: string;
+  intervalUnit: IntervalUnit;
+  active: boolean;
+};
+
+function toLocalInput(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+function emptyForm(): FormState {
+  return {
+    name: "",
+    ddd: "",
+    number: "",
+    message: "",
+    startAt: toLocalInput(new Date(Date.now() + 5 * 60_000)),
+    intervalValue: "1",
+    intervalUnit: "days",
+    active: true,
+  };
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  accepted: "Enviada",
+  sent: "Enviada",
+  delivered: "Entregue",
+  read: "Lida",
+  failed: "Falhou",
+};
+
+export function WhatsappSchedules() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          className="w-full h-12 justify-start gap-3 border border-border bg-success/10 hover:bg-success/20"
+        >
+          <span className="size-7 rounded bg-success text-background flex items-center justify-center">
+            <MessageCircle className="size-4" />
+          </span>
+          <span className="font-medium">WhatsApp</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-2xl max-h-[88dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Mensagens de WhatsApp</DialogTitle>
+          <DialogDescription>Números cadastrados e mensagens fixas enviadas no horário programado</DialogDescription>
+        </DialogHeader>
+        {open && <WhatsappPanel />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function WhatsappPanel() {
+  const qc = useQueryClient();
+  const fetchList = useServerFn(listWhatsappSchedules);
+  const save = useServerFn(saveWhatsappSchedule);
+  const remove = useServerFn(deleteWhatsappSchedule);
+  const toggle = useServerFn(setWhatsappScheduleActive);
+  const sendNow = useServerFn(sendWhatsappScheduleNow);
+  const [form, setForm] = useState<FormState | null>(null);
+  const [removing, setRemoving] = useState<Schedule | null>(null);
+  const list = useQuery({ queryKey, queryFn: () => fetchList(), refetchInterval: 30_000 });
+  const refresh = () => qc.invalidateQueries({ queryKey });
+
+  const saveMutation = useMutation({
+    mutationFn: async (state: FormState) => {
+      const parsed = scheduleSchema.safeParse({
+        name: state.name,
+        ddd: state.ddd,
+        number: state.number,
+        message: state.message,
+        startAt: state.startAt ? new Date(state.startAt).toISOString() : "",
+        intervalValue: Number(state.intervalValue),
+        intervalUnit: state.intervalUnit,
+        active: state.active,
+      });
+      if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Confira os dados.");
+      return save({ data: state.id ? { ...parsed.data, id: state.id } : parsed.data });
+    },
+    onSuccess: async () => {
+      setForm(null);
+      await refresh();
+      toast.success("Número salvo. A mensagem será enviada no horário programado.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const removeMutation = useMutation({
+    mutationFn: (id: string) => remove({ data: { id } }),
+    onSuccess: async () => {
+      setRemoving(null);
+      await refresh();
+      toast.success("Número excluído.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const toggleMutation = useMutation({
+    mutationFn: (input: { id: string; active: boolean }) => toggle({ data: input }),
+    onSuccess: refresh,
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const sendMutation = useMutation({
+    mutationFn: (id: string) => sendNow({ data: { id } }),
+    onSuccess: async (result) => {
+      await refresh();
+      if (result.ok) toast.success("Mensagem enviada ao WhatsApp.");
+      else toast.error(result.error ?? "Não foi possível enviar.");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
+  if (form) {
+    const set = (patch: Partial<FormState>) => setForm({ ...form, ...patch });
+    return (
+      <form
+        className="space-y-4 border-t pt-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveMutation.mutate(form);
+        }}
+      >
+        <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => setForm(null)}>
+          <ArrowLeft className="size-4" />
+          Voltar
+        </Button>
+        <div className="space-y-2">
+          <Label htmlFor="wa-name">Nome</Label>
+          <Input id="wa-name" value={form.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="wa-ddd">Número de WhatsApp</Label>
+          <div className="grid grid-cols-[auto_4.5rem_minmax(0,1fr)] gap-2">
+            <span className="h-9 px-3 rounded-md border bg-muted text-sm font-medium flex items-center">+55</span>
+            <Input
+              id="wa-ddd"
+              aria-label="DDD"
+              placeholder="DDD"
+              inputMode="numeric"
+              maxLength={2}
+              value={form.ddd}
+              onChange={(e) => set({ ddd: e.target.value.replace(/\D/g, "").slice(0, 2) })}
+            />
+            <Input
+              aria-label="Número"
+              placeholder="Número"
+              inputMode="numeric"
+              maxLength={9}
+              value={form.number}
+              onChange={(e) => set({ number: e.target.value.replace(/\D/g, "").slice(0, 9) })}
+            />
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="wa-message">Mensagem fixa</Label>
+          <Textarea
+            id="wa-message"
+            rows={4}
+            maxLength={1000}
+            value={form.message}
+            onChange={(e) => set({ message: e.target.value })}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="wa-start">Primeiro envio</Label>
+            <Input
+              id="wa-start"
+              type="datetime-local"
+              value={form.startAt}
+              onChange={(e) => set({ startAt: e.target.value })}
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="wa-interval">Repetir a cada</Label>
+            <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
+              <Input
+                id="wa-interval"
+                type="number"
+                min={1}
+                inputMode="numeric"
+                value={form.intervalValue}
+                onChange={(e) => set({ intervalValue: e.target.value })}
+              />
+              <Select value={form.intervalUnit} onValueChange={(v) => set({ intervalUnit: v as IntervalUnit })}>
+                <SelectTrigger aria-label="Unidade de tempo">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {INTERVAL_UNITS.map((unit) => (
+                    <SelectItem key={unit} value={unit}>
+                      {UNIT_LABELS[unit]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <p className="text-xs text-muted-foreground">Menor intervalo: 60 segundos.</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <Switch id="wa-active" checked={form.active} onCheckedChange={(active) => set({ active })} />
+          <Label htmlFor="wa-active">Envio ativo</Label>
+        </div>
+        <Button type="submit" disabled={saveMutation.isPending} className="w-full sm:w-auto">
+          {saveMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+          {form.id ? "Salvar alterações" : "Adicionar número"}
+        </Button>
+      </form>
+    );
+  }
+
+  if (removing) {
+    return (
+      <div className="space-y-4 border-t pt-5">
+        <p className="text-sm">
+          Excluir <strong>{removing.name}</strong> ({formatPhone(removing.ddd, removing.number)})? As mensagens
+          programadas para este número deixam de ser enviadas.
+        </p>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setRemoving(null)}>
+            Cancelar
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={removeMutation.isPending}
+            onClick={() => removeMutation.mutate(removing.id)}
+          >
+            <Trash2 className="size-4" />
+            Excluir número
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const schedules = list.data?.schedules ?? [];
+  return (
+    <section className="space-y-4 border-t pt-5">
+      {list.data && !list.data.connected && (
+        <p className="border-l-2 border-warning pl-3 text-sm text-muted-foreground">
+          O WhatsApp da empresa ainda não está conectado. Você já pode cadastrar os números; os envios começam assim
+          que a conexão for concluída.
+        </p>
+      )}
+      <Button onClick={() => setForm(emptyForm())}>
+        <Plus className="size-4" />
+        Adicionar número
+      </Button>
+      {list.isLoading && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
+      {list.isError && <p className="text-sm text-destructive">Não foi possível carregar os números.</p>}
+      {list.data && schedules.length === 0 && (
+        <p className="text-sm text-muted-foreground">Nenhum número cadastrado ainda.</p>
+      )}
+      <ul className="divide-y border-y">
+        {schedules.map((s) => (
+          <li key={s.id} className="py-4 space-y-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold truncate">{s.name}</p>
+                <p className="text-sm text-muted-foreground">{formatPhone(s.ddd, s.number)}</p>
+              </div>
+              <Switch
+                aria-label={`Envio ativo: ${s.name}`}
+                checked={s.active}
+                disabled={toggleMutation.isPending}
+                onCheckedChange={(active) => toggleMutation.mutate({ id: s.id, active })}
+              />
+            </div>
+            <p className="text-sm whitespace-pre-wrap break-words line-clamp-3">{s.message}</p>
+            <p className="text-xs text-muted-foreground">
+              A cada {s.intervalValue} {UNIT_LABELS[s.intervalUnit]} ·{" "}
+              {s.active ? `próximo envio ${formatDate(s.nextRunAt)}` : "envio pausado"}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {s.lastStatus && s.lastSentAt ? (
+                <Badge variant={s.lastStatus === "failed" ? "destructive" : "secondary"}>
+                  {STATUS_LABELS[s.lastStatus] ?? s.lastStatus} · {formatDate(s.lastSentAt)}
+                </Badge>
+              ) : (
+                <Badge variant="outline">Ainda não enviada</Badge>
+              )}
+              {s.templateStatus === "PENDING" && <Badge variant="outline">Mensagem em análise pelo WhatsApp</Badge>}
+              {s.templateStatus === "REJECTED" && (
+                <Badge variant="destructive">Mensagem reprovada pelo WhatsApp</Badge>
+              )}
+            </div>
+            {s.lastStatus === "failed" && s.lastError && (
+              <p className="text-xs text-destructive break-words">{s.lastError}</p>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={sendMutation.isPending}
+                onClick={() => sendMutation.mutate(s.id)}
+              >
+                {sendMutation.isPending && sendMutation.variables === s.id ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Send className="size-4" />
+                )}
+                Enviar agora
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setForm({
+                    id: s.id,
+                    name: s.name,
+                    ddd: s.ddd,
+                    number: s.number,
+                    message: s.message,
+                    startAt: toLocalInput(new Date(s.startAt)),
+                    intervalValue: String(s.intervalValue),
+                    intervalUnit: s.intervalUnit,
+                    active: s.active,
+                  })
+                }
+              >
+                <Pencil className="size-4" />
+                Editar
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => setRemoving(s)}>
+                <Trash2 className="size-4" />
+                Excluir
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

@@ -40,3 +40,7 @@
 - [x] Corrigir o painel sem estilos e verificar login e entrada da IA em computador e celular.
 - [x] Esclarecer a conexão OpenAI integrada e as restrições de OAuth para sites hospedados.
 - [x] Aplicar a atualização obrigatória de segurança dos pacotes.
+
+- [x] Botão WhatsApp abaixo da GolField IA com cadastro de número (+55 fixo, DDD, número), nome, mensagem fixa, primeiro envio e repetição em segundos, minutos, horas ou dias.
+- [ ] Conectar o WhatsApp Business da empresa — depende da usuária concluir a conexão.
+- [ ] Confirmar um envio real no horário programado — depende da conexão e da publicação.

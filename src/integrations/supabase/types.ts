@@ -340,6 +340,161 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_messages: {
+        Row: {
+          created_at: string
+          delivered_at: string | null
+          error: string | null
+          failed_at: string | null
+          id: string
+          provider_message_id: string | null
+          read_at: string | null
+          schedule_id: string
+          sent_at: string | null
+          sent_via: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivered_at?: string | null
+          error?: string | null
+          failed_at?: string | null
+          id?: string
+          provider_message_id?: string | null
+          read_at?: string | null
+          schedule_id: string
+          sent_at?: string | null
+          sent_via?: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          delivered_at?: string | null
+          error?: string | null
+          failed_at?: string | null
+          id?: string
+          provider_message_id?: string | null
+          read_at?: string | null
+          schedule_id?: string
+          sent_at?: string | null
+          sent_via?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_messages_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_schedules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_schedules: {
+        Row: {
+          active: boolean
+          created_at: string
+          ddd: string
+          id: string
+          interval_unit: string
+          interval_value: number
+          last_error: string | null
+          last_sent_at: string | null
+          last_status: string | null
+          message: string
+          name: string
+          next_run_at: string
+          number: string
+          phone: string
+          start_at: string
+          template_name: string | null
+          template_status: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          ddd: string
+          id?: string
+          interval_unit: string
+          interval_value: number
+          last_error?: string | null
+          last_sent_at?: string | null
+          last_status?: string | null
+          message: string
+          name: string
+          next_run_at: string
+          number: string
+          phone: string
+          start_at: string
+          template_name?: string | null
+          template_status?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          ddd?: string
+          id?: string
+          interval_unit?: string
+          interval_value?: number
+          last_error?: string | null
+          last_sent_at?: string | null
+          last_status?: string | null
+          message?: string
+          name?: string
+          next_run_at?: string
+          number?: string
+          phone?: string
+          start_at?: string
+          template_name?: string | null
+          template_status?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      whatsapp_webhook_events: {
+        Row: {
+          attempts: number
+          delivery_id: string
+          event: string
+          id: string
+          last_attempt_at: string | null
+          payload: NonNullable<Json>
+          processed_at: string | null
+          processing_error: string | null
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          delivery_id: string
+          event: string
+          id?: string
+          last_attempt_at?: string | null
+          payload: NonNullable<Json>
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+        }
+        Update: {
+          attempts?: number
+          delivery_id?: string
+          event?: string
+          id?: string
+          last_attempt_at?: string | null
+          payload?: NonNullable<Json>
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
