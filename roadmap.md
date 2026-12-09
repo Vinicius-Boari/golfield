@@ -42,5 +42,5 @@
 - [x] Aplicar a atualização obrigatória de segurança dos pacotes.
 
 - [x] Botão WhatsApp abaixo da GolField IA com cadastro de número (+55 fixo, DDD, número), nome, mensagem fixa, primeiro envio e repetição em segundos, minutos, horas ou dias.
-- [ ] Conectar o WhatsApp Business da empresa — depende da usuária concluir a conexão.
-- [ ] Confirmar um envio real no horário programado — depende da conexão e da publicação.
+- [x] Conectar o WhatsApp Business da empresa — conexão concluída e número conferido.
+- [ ] Confirmar um envio real no horário programado — depende da publicação e de um número cadastrado pela usuária.
