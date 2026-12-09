@@ -23,12 +23,22 @@ export async function readDashboardSession(request?: Request) {
   return verifyDashboardSession(cookie, sessionSecret());
 }
 
+// The Lovable preview runs inside the editor's frame, where a "lax" cookie is never stored;
+// there the cookie is partitioned to that frame instead. Every other host keeps the strict default.
+function cookieScope() {
+  const url = new URL(getRequest().url);
+  const forwarded = getRequest().headers.get("x-forwarded-host") ?? url.hostname;
+  const host = forwarded.split(":")[0] ?? "";
+  const embeddedPreview = host.endsWith(".lovableproject.com") || host.startsWith("id-preview--");
+  if (embeddedPreview) return { secure: true, sameSite: "none" as const, partitioned: true };
+  return { secure: url.protocol === "https:", sameSite: "lax" as const };
+}
+
 export async function startDashboardSession() {
   const session = await issueDashboardSession(sessionSecret());
   setCookie(DASHBOARD_COOKIE, session.token, {
     httpOnly: true,
-    secure: new URL(getRequest().url).protocol === "https:",
-    sameSite: "lax",
+    ...cookieScope(),
     path: "/",
     expires: new Date(session.expiresAt),
   });
