@@ -264,6 +264,7 @@ function DashboardPage() {
 
   const [activeSheet, setActiveSheet] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [extraTabs, setExtraTabs] = useState<string[]>([]);
   const [hiddenTabs, setHiddenTabs] = useState<string[]>([]);
   useEffect(() => {
@@ -369,11 +370,17 @@ function DashboardPage() {
             setSidebarOpen(false);
           }}
           open={sidebarOpen}
+          collapsed={sidebarCollapsed}
           onClose={() => setSidebarOpen(false)}
         />
 
-        <div className="flex-1 min-w-0 lg:pl-72">
-          <Header onMenu={() => setSidebarOpen(true)} sheetTitle={current} />
+        <div className={cn("flex-1 min-w-0", !sidebarCollapsed && "lg:pl-72")}>
+          <Header
+            onMenu={() => setSidebarOpen(true)}
+            onToggleSidebar={() => setSidebarCollapsed((value) => !value)}
+            sidebarCollapsed={sidebarCollapsed}
+            sheetTitle={current}
+          />
           <main className="px-4 md:px-8 pb-16 pt-6 space-y-6">
             {sheetsQuery.isError ? (
               <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-sm text-destructive">
@@ -402,6 +409,7 @@ function Sidebar({
   current,
   onSelect,
   open,
+  collapsed,
   onClose,
 }: {
   spreadsheetTitle?: string;
@@ -412,6 +420,7 @@ function Sidebar({
   current: string | null;
   onSelect: (t: string) => void;
   open: boolean;
+  collapsed: boolean;
   onClose: () => void;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -471,9 +480,11 @@ function Sidebar({
       </AnimatePresence>
 
       <aside
+        id="dashboard-sidebar"
         className={cn(
           "fixed inset-y-0 left-0 z-50 w-72 bg-sidebar border-r flex flex-col transition-transform duration-300",
-          open ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
+          open ? "translate-x-0" : "-translate-x-full",
+          collapsed ? "lg:hidden" : "lg:translate-x-0",
         )}
       >
         <div className="flex items-center justify-between px-6 py-5 border-b">
@@ -720,10 +731,27 @@ function Sidebar({
   );
 }
 
-function Header({ onMenu, sheetTitle }: { onMenu: () => void; sheetTitle: string | null }) {
+function Header({ onMenu, onToggleSidebar, sidebarCollapsed, sheetTitle }: {
+  onMenu: () => void;
+  onToggleSidebar: () => void;
+  sidebarCollapsed: boolean;
+  sheetTitle: string | null;
+}) {
   return (
     <header className="sticky top-0 z-30 bg-card border-b">
       <div className="flex items-center gap-3 px-4 md:px-8 h-16">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="hidden lg:inline-flex shrink-0 text-muted-foreground"
+          onClick={onToggleSidebar}
+          aria-label={sidebarCollapsed ? "Mostrar menu lateral" : "Esconder menu lateral"}
+          title={sidebarCollapsed ? "Mostrar menu lateral" : "Esconder menu lateral"}
+          aria-controls="dashboard-sidebar"
+          aria-expanded={!sidebarCollapsed}
+        >
+          <Menu className="h-5 w-5" />
+        </Button>
         <Button variant="ghost"
           className="lg:hidden text-muted-foreground"
           onClick={onMenu}

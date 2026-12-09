@@ -21,3 +21,4 @@
 - The global stylesheet hides nothing in print media; order lists print only through the standalone layout in `print-orders.ts`, so printing or capturing any page shows it as on screen.
 
 - Orders use one shared interactive header renderer for the original table and its viewport-fixed copy; synchronize measured cell widths and scroll offsets, positioning the copy below the dashboard bar, because container-only sticky headers disappear during page scrolling.
+- Desktop sidebar collapse uses local React state and an always-visible header toggle; remove the matching content inset while collapsed, independently of the mobile drawer, to reclaim table space without changing navigation.
