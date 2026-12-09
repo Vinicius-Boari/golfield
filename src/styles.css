@@ -289,12 +289,12 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: color-mix(in oklab, var(--primary) 22%, var(--card));
+  color: var(--foreground);
   box-shadow: 0 1px 0 var(--border);
 }
 .dashboard-table thead th:hover {
-  color: var(--primary-foreground);
+  color: var(--foreground);
 }
 .dashboard-table tbody tr:nth-child(even) { background: color-mix(in oklab, var(--muted) 35%, var(--card)); }
 .dashboard-table tbody tr:hover { background: var(--accent); }
