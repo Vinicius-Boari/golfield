@@ -35,6 +35,15 @@ export function formatPhone(ddd: string, number: string) {
   return `+55 (${ddd}) ${number.slice(0, split)}-${number.slice(split)}`;
 }
 
+export const AUTOMATIC_MESSAGE_HEADER = "Mensagem Automatica:";
+
+/** Formats every outgoing WhatsApp message with the bold header on the first line. */
+export function formatAutomaticMessage(message: string) {
+  const body = message.trim();
+  const prefix = `*${AUTOMATIC_MESSAGE_HEADER}*`;
+  return body.startsWith(`${prefix}\n`) ? body : `${prefix}\n${body}`;
+}
+
 /** 0 = domingo … 6 = sábado. */
 export const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 /** Shown Monday first. */

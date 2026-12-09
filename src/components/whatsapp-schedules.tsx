@@ -27,6 +27,7 @@ import {
 } from "@/lib/whatsapp.functions";
 import {
   ALL_WEEKDAYS,
+  AUTOMATIC_MESSAGE_HEADER,
   INTERVAL_UNITS,
   UNIT_LABELS,
   WEEKDAY_LABELS,
@@ -221,6 +222,9 @@ function WhatsappPanel() {
             value={form.message}
             onChange={(e) => set({ message: e.target.value })}
           />
+          <p className="text-xs text-muted-foreground">
+            Enviada automaticamente com <strong>{AUTOMATIC_MESSAGE_HEADER}</strong> em negrito na primeira linha.
+          </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
@@ -352,7 +356,10 @@ function WhatsappPanel() {
                 onCheckedChange={(active) => toggleMutation.mutate({ id: s.id, active })}
               />
             </div>
-            <p className="text-sm whitespace-pre-wrap break-words line-clamp-3">{s.message}</p>
+            <div className="text-sm whitespace-pre-wrap break-words line-clamp-4">
+              <p className="font-bold">{AUTOMATIC_MESSAGE_HEADER}</p>
+              <p>{s.message}</p>
+            </div>
             <p className="text-xs text-muted-foreground">
               A cada {s.intervalValue} {UNIT_LABELS[s.intervalUnit]} · {describeWeekdays(s.weekdays)} ·{" "}
               {s.active ? `próximo envio ${formatDate(s.nextRunAt)}` : "envio pausado"}

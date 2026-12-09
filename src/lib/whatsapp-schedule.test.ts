@@ -1,6 +1,12 @@
 import { describe, it as test } from "node:test";
 import assert from "node:assert/strict";
-import { buildPhone, formatPhone, nextRunAfter, scheduleSchema } from "./whatsapp-schedule";
+import {
+  buildPhone,
+  formatAutomaticMessage,
+  formatPhone,
+  nextRunAfter,
+  scheduleSchema,
+} from "./whatsapp-schedule";
 
 const base = {
   name: "João",
@@ -74,5 +80,15 @@ describe("Mensagens programadas de WhatsApp", () => {
   test("exige pelo menos um dia da semana", () => {
     assert.equal(scheduleSchema.safeParse({ ...base, weekdays: [] }).success, false);
     assert.equal(scheduleSchema.safeParse({ ...base, weekdays: [1, 3, 6] }).success, true);
+  });
+  test("formata toda mensagem automática com cabeçalho em negrito na primeira linha", () => {
+    assert.equal(
+      formatAutomaticMessage("Não esqueça de conferir os pedidos"),
+      "*Mensagem Automatica:*\nNão esqueça de conferir os pedidos",
+    );
+    assert.equal(
+      formatAutomaticMessage("*Mensagem Automatica:*\nJá formatada"),
+      "*Mensagem Automatica:*\nJá formatada",
+    );
   });
 });

@@ -2,7 +2,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { ChatIdentity } from "./chat-access.server";
-import { buildPhone, nextRunAfter, type IntervalUnit, type ScheduleInput } from "./whatsapp-schedule";
+import {
+  buildPhone,
+  formatAutomaticMessage,
+  nextRunAfter,
+  type IntervalUnit,
+  type ScheduleInput,
+} from "./whatsapp-schedule";
 
 type Db = SupabaseClient<Database>;
 type ScheduleRow = Database["public"]["Tables"]["whatsapp_schedules"]["Row"];
@@ -50,7 +56,7 @@ function list(value: unknown): unknown[] {
 // ---- Templates: Meta only delivers business-initiated messages outside the 24h window through an approved template.
 
 function templateBody(message: string) {
-  return message.replace(/\t/g, " ").replace(/ {2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  return formatAutomaticMessage(message.replace(/\t/g, " ").replace(/ {2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim());
 }
 
 async function createTemplate(message: string) {
@@ -114,7 +120,7 @@ export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
       to: schedule.phone,
       ...(viaTemplate
         ? { type: "template", template: { name: schedule.template_name, language: { code: TEMPLATE_LANGUAGE } } }
-        : { type: "text", text: { body: schedule.message } }),
+        : { type: "text", text: { body: formatAutomaticMessage(schedule.message) } }),
     });
     if (result.ok) {
       const id = record(list(record(result.json)["messages"])[0])["id"];
