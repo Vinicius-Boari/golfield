@@ -105,7 +105,6 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { DashboardSettings } from "@/components/dashboard-settings";
-import { WhatsappSchedules } from "@/components/whatsapp-schedules";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -623,7 +622,6 @@ function Sidebar({
               <span className="font-medium">GolField IA</span>
             </Link>
           </Button>
-          <WhatsappSchedules />
           <DashboardSettings />
         </div>
         <div className="px-6 py-4 border-t text-[11px] text-muted-foreground flex items-center gap-2">

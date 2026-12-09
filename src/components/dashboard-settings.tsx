@@ -20,6 +20,7 @@ import {
   getChatgptStatus,
   startChatgptLogin,
 } from "@/lib/chatgpt.functions";
+import { WhatsappSchedules } from "@/components/whatsapp-schedules";
 
 export const chatgptStatusKey = ["chatgpt-status"] as const;
 
@@ -36,8 +37,15 @@ export function DashboardSettings() {
       <DialogContent className="sm:max-w-xl max-h-[85dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Configurações</DialogTitle>
-          <DialogDescription>Conta e conexão de IA do GolField</DialogDescription>
+          <DialogDescription>WhatsApp, conta e conexão de IA do GolField</DialogDescription>
         </DialogHeader>
+        <section aria-labelledby="whatsapp-settings-title" className="space-y-3 border-t pt-5">
+          <div>
+            <h2 id="whatsapp-settings-title" className="font-semibold">Mensagens de WhatsApp</h2>
+            <p className="text-xs text-muted-foreground">Números cadastrados e envios automáticos</p>
+          </div>
+          <WhatsappSchedules />
+        </section>
         {open && <ChatgptConnection />}
       </DialogContent>
     </Dialog>
