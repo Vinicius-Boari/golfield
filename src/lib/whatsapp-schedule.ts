@@ -35,13 +35,48 @@ export function formatPhone(ddd: string, number: string) {
   return `+55 (${ddd}) ${number.slice(0, split)}-${number.slice(split)}`;
 }
 
-/** Next send strictly after `now`, staying on the grid start + n × interval (missed sends are skipped, never bunched). */
-export function nextRunAfter(startAt: Date, value: number, unit: IntervalUnit, now: Date) {
+/** 0 = domingo … 6 = sábado. */
+export const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+/** Shown Monday first. */
+export const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+export const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+// Weekdays are counted in Brazil's official time (UTC-3, no daylight saving), wherever the server runs.
+const BRAZIL_OFFSET_MS = -3 * 3_600_000;
+const DAY_MS = 86_400_000;
+
+export function brazilWeekday(date: Date) {
+  return new Date(date.getTime() + BRAZIL_OFFSET_MS).getUTCDay();
+}
+
+export function describeWeekdays(weekdays: number[]) {
+  const days = WEEKDAY_ORDER.filter((d) => weekdays.includes(d));
+  if (days.length === 7) return "todos os dias";
+  if (days.join() === "1,2,3,4,5") return "segunda a sexta";
+  return days.map((d) => WEEKDAY_LABELS[d]).join(", ");
+}
+
+/**
+ * Next send on the grid start + n × interval: the start itself while it is still ahead, otherwise strictly
+ * after `now` (missed sends are skipped, never bunched). Only days in `weekdays` count.
+ */
+export function nextRunAfter(
+  startAt: Date,
+  value: number,
+  unit: IntervalUnit,
+  now: Date,
+  weekdays: number[] = ALL_WEEKDAYS,
+) {
   const start = startAt.getTime();
-  if (start > now.getTime()) return new Date(start);
   const step = intervalMs(value, unit);
-  const elapsed = Math.floor((now.getTime() - start) / step) + 1;
-  return new Date(start + elapsed * step);
+  let from = start > now.getTime() ? start : now.getTime() + 1;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const candidate = start + Math.ceil((from - start) / step) * step;
+    if (weekdays.includes(brazilWeekday(new Date(candidate)))) return new Date(candidate);
+    // Skip to the first moment of the next day in Brazil and look again.
+    from = (Math.floor((candidate + BRAZIL_OFFSET_MS) / DAY_MS) + 1) * DAY_MS - BRAZIL_OFFSET_MS;
+  }
+  return new Date(from);
 }
 
 export const scheduleSchema = z
@@ -53,6 +88,11 @@ export const scheduleSchema = z
     startAt: z.string().datetime({ message: "Informe a data e o horário do primeiro envio." }),
     intervalValue: z.number().int("Use um número inteiro.").min(1, "O intervalo deve ser maior que zero.").max(100_000),
     intervalUnit: z.enum(INTERVAL_UNITS),
+    weekdays: z
+      .array(z.number().int().min(0).max(6))
+      .min(1, "Escolha pelo menos um dia da semana.")
+      .max(7)
+      .transform((days) => [...new Set(days)].sort()),
     active: z.boolean(),
   })
   .refine((v) => intervalMs(v.intervalValue, v.intervalUnit) >= MIN_INTERVAL_MS, {

@@ -166,6 +166,7 @@ export async function runDueSchedules(db: Db, now = new Date()) {
         schedule.interval_value,
         schedule.interval_unit as IntervalUnit,
         now,
+        schedule.weekdays,
       );
       // Claim the run: only the caller that moves next_run_at forward sends the message.
       const { data: claimed, error: claimError } = await db
@@ -335,6 +336,7 @@ function toDto(row: ScheduleRow) {
     intervalValue: row.interval_value,
     intervalUnit: row.interval_unit as IntervalUnit,
     active: row.active,
+    weekdays: row.weekdays,
     nextRunAt: row.next_run_at,
     templateStatus: row.template_status,
     lastSentAt: row.last_sent_at,
@@ -377,7 +379,14 @@ export async function saveSchedule(identity: ChatIdentity, input: ScheduleInput 
     interval_value: input.intervalValue,
     interval_unit: input.intervalUnit,
     active: input.active,
-    next_run_at: nextRunAfter(new Date(input.startAt), input.intervalValue, input.intervalUnit, now).toISOString(),
+    weekdays: input.weekdays,
+    next_run_at: nextRunAfter(
+      new Date(input.startAt),
+      input.intervalValue,
+      input.intervalUnit,
+      now,
+      input.weekdays,
+    ).toISOString(),
     updated_at: now.toISOString(),
   };
   if (input.id) {
@@ -412,6 +421,7 @@ export async function setScheduleActive(identity: ChatIdentity, id: string, acti
     current.interval_value,
     current.interval_unit as IntervalUnit,
     new Date(),
+    current.weekdays,
   );
   const { error } = await identity.supabase
     .from("whatsapp_schedules")

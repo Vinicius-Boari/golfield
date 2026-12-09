@@ -412,6 +412,7 @@ export type Database = {
           template_status: string | null
           updated_at: string
           user_id: string
+          weekdays: number[]
         }
         ComputedFields: never
         Insert: {
@@ -434,6 +435,7 @@ export type Database = {
           template_status?: string | null
           updated_at?: string
           user_id: string
+          weekdays?: number[]
         }
         Update: {
           active?: boolean
@@ -455,6 +457,7 @@ export type Database = {
           template_status?: string | null
           updated_at?: string
           user_id?: string
+          weekdays?: number[]
         }
         Relationships: []
       }

@@ -10,6 +10,7 @@ const base = {
   startAt: "2026-12-10T12:00:00.000Z",
   intervalValue: 2,
   intervalUnit: "hours" as const,
+  weekdays: [0, 1, 2, 3, 4, 5, 6],
   active: true,
 };
 
@@ -39,5 +40,39 @@ describe("Mensagens programadas de WhatsApp", () => {
     assert.equal(nextRunAfter(start, 2, "hours", new Date("2026-12-10T12:00:00Z")).toISOString(), "2026-12-10T14:00:00.000Z");
     assert.equal(nextRunAfter(start, 2, "hours", new Date("2026-12-10T19:30:00Z")).toISOString(), "2026-12-10T20:00:00.000Z");
     assert.equal(nextRunAfter(start, 1, "days", new Date("2026-12-12T12:00:01Z")).toISOString(), "2026-12-13T12:00:00.000Z");
+  });
+  test("envia somente nos dias da semana escolhidos", () => {
+    // 10/12/2026 é quinta-feira; 09:00 no Brasil = 12:00 UTC.
+    const start = new Date("2026-12-10T12:00:00Z");
+    const weekdaysOnly = [1, 2, 3, 4, 5];
+    // sexta 09:00 -> próximo envio diário pula sábado e domingo e cai na segunda.
+    assert.equal(
+      nextRunAfter(start, 1, "days", new Date("2026-12-11T12:00:00Z"), weekdaysOnly).toISOString(),
+      "2026-12-14T12:00:00.000Z",
+    );
+    // segunda, quarta e sábado: depois de quinta vem sábado.
+    assert.equal(
+      nextRunAfter(start, 1, "days", new Date("2026-12-10T12:00:00Z"), [1, 3, 6]).toISOString(),
+      "2026-12-12T12:00:00.000Z",
+    );
+    // primeiro envio marcado para um dia não escolhido espera o próximo dia permitido.
+    assert.equal(
+      nextRunAfter(start, 1, "days", new Date("2026-12-09T00:00:00Z"), [1]).toISOString(),
+      "2026-12-14T12:00:00.000Z",
+    );
+  });
+  test("o dia da semana vale pelo horário do Brasil", () => {
+    // sexta 22:00 no Brasil já é sábado em UTC, mas ainda conta como sexta.
+    const start = new Date("2026-12-12T01:00:00Z");
+    assert.equal(nextRunAfter(start, 1, "hours", new Date("2026-12-11T00:00:00Z"), [5]).toISOString(), start.toISOString());
+    // a cada hora, só de sexta: depois das 23:00 de sexta volta na sexta seguinte à 00:00 do Brasil.
+    assert.equal(
+      nextRunAfter(start, 1, "hours", new Date("2026-12-12T02:30:00Z"), [5]).toISOString(),
+      "2026-12-18T03:00:00.000Z",
+    );
+  });
+  test("exige pelo menos um dia da semana", () => {
+    assert.equal(scheduleSchema.safeParse({ ...base, weekdays: [] }).success, false);
+    assert.equal(scheduleSchema.safeParse({ ...base, weekdays: [1, 3, 6] }).success, true);
   });
 });

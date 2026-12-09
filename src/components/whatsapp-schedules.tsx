@@ -26,8 +26,12 @@ import {
   setWhatsappScheduleActive,
 } from "@/lib/whatsapp.functions";
 import {
+  ALL_WEEKDAYS,
   INTERVAL_UNITS,
   UNIT_LABELS,
+  WEEKDAY_LABELS,
+  WEEKDAY_ORDER,
+  describeWeekdays,
   formatPhone,
   scheduleSchema,
   type IntervalUnit,
@@ -44,6 +48,7 @@ type FormState = {
   startAt: string;
   intervalValue: string;
   intervalUnit: IntervalUnit;
+  weekdays: number[];
   active: boolean;
 };
 
@@ -63,6 +68,7 @@ function emptyForm(): FormState {
     startAt: toLocalInput(new Date(Date.now() + 5 * 60_000)),
     intervalValue: "1",
     intervalUnit: "days",
+    weekdays: ALL_WEEKDAYS,
     active: true,
   };
 }
@@ -123,6 +129,7 @@ function WhatsappPanel() {
         startAt: state.startAt ? new Date(state.startAt).toISOString() : "",
         intervalValue: Number(state.intervalValue),
         intervalUnit: state.intervalUnit,
+        weekdays: state.weekdays,
         active: state.active,
       });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Confira os dados.");
@@ -252,6 +259,30 @@ function WhatsappPanel() {
             <p className="text-xs text-muted-foreground">Menor intervalo: 60 segundos.</p>
           </div>
         </div>
+        <div className="space-y-2">
+          <Label id="wa-weekdays">Dias da semana</Label>
+          <div role="group" aria-labelledby="wa-weekdays" className="flex flex-wrap gap-2">
+            {WEEKDAY_ORDER.map((day) => {
+              const selected = form.weekdays.includes(day);
+              return (
+                <Button
+                  key={day}
+                  type="button"
+                  size="sm"
+                  variant={selected ? "default" : "outline"}
+                  aria-pressed={selected}
+                  className="w-14"
+                  onClick={() =>
+                    set({ weekdays: selected ? form.weekdays.filter((d) => d !== day) : [...form.weekdays, day] })
+                  }
+                >
+                  {WEEKDAY_LABELS[day]}
+                </Button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground">A mensagem só é enviada nos dias marcados.</p>
+        </div>
         <div className="flex items-center gap-3">
           <Switch id="wa-active" checked={form.active} onCheckedChange={(active) => set({ active })} />
           <Label htmlFor="wa-active">Envio ativo</Label>
@@ -323,7 +354,7 @@ function WhatsappPanel() {
             </div>
             <p className="text-sm whitespace-pre-wrap break-words line-clamp-3">{s.message}</p>
             <p className="text-xs text-muted-foreground">
-              A cada {s.intervalValue} {UNIT_LABELS[s.intervalUnit]} ·{" "}
+              A cada {s.intervalValue} {UNIT_LABELS[s.intervalUnit]} · {describeWeekdays(s.weekdays)} ·{" "}
               {s.active ? `próximo envio ${formatDate(s.nextRunAt)}` : "envio pausado"}
             </p>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -369,6 +400,7 @@ function WhatsappPanel() {
                     startAt: toLocalInput(new Date(s.startAt)),
                     intervalValue: String(s.intervalValue),
                     intervalUnit: s.intervalUnit,
+                    weekdays: s.weekdays,
                     active: s.active,
                   })
                 }
