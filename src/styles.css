@@ -6,122 +6,12 @@
   display: none !important;
 }
 
+/* Printing or capturing a page keeps it exactly as shown on screen (order lists print from their own layout). */
 @media print {
-  /* Hide UI elements */
-  aside,
-  header,
-  .no-print,
-  button,
-  .badge,
-  .theme-toggle,
-  input,
-  select,
-  .mb-6,
-  .flex-wrap,
-  .border-t.bg-muted\/20 {
-    display: none !important;
-  }
-
-  /* Reset body and layouts */
-  body,
   html,
-  .pdf-export {
-    background: white !important;
-    color: black !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-    padding: 0 !important;
-    margin: 0 !important;
+  body {
+    print-color-adjust: exact;
   }
-
-  .lg\:pl-72 {
-    padding-left: 0 !important;
-  }
-
-  main {
-    padding: 0 !important;
-    margin: 0 !important;
-    width: 100% !important;
-  }
-
-  /* Force table visibility */
-  .glass {
-    background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: visible !important;
-  }
-
-  .rounded-2xl,
-  .rounded-xl,
-  .rounded-xl.border {
-    border-radius: 0 !important;
-    border: none !important;
-    overflow: visible !important;
-  }
-
-  .overflow-x-auto {
-    overflow: visible !important;
-  }
-
-  /* Table styles */
-  table {
-    width: 100% !important;
-    border-collapse: collapse !important;
-    table-layout: auto !important;
-  }
-
-  thead {
-    display: table-header-group !important;
-  }
-
-  tr {
-    page-break-inside: avoid !important;
-    border-bottom: 1px solid #000 !important;
-    color: black !important;
-  }
-
-  th {
-    background-color: #f8fafc !important;
-    color: black !important;
-    font-weight: bold !important;
-    text-align: left !important;
-    padding: 4px 6px !important;
-    font-size: 9px !important;
-    border: 1px solid #000 !important;
-    text-transform: uppercase !important;
-  }
-
-  td {
-    padding: 3px 6px !important;
-    font-size: 9px !important;
-    border: 1px solid #000 !important;
-    white-space: normal !important;
-    word-break: break-word !important;
-    vertical-align: middle !important;
-    color: black !important;
-  }
-
-  /* KPI cards in print */
-  .grid-cols-2.lg\:grid-cols-4 {
-    display: flex !important;
-    flex-direction: row !important;
-    gap: 10px !important;
-    margin-bottom: 20px !important;
-  }
-
-  .grid-cols-2.lg\:grid-cols-4 > div {
-    flex: 1 !important;
-    border: 1px solid #e2e8f0 !important;
-    padding: 10px !important;
-    min-height: auto !important;
-  }
-
-  .ambient-bg { background: var(--background); }
 }
 
 .pdf-mode {

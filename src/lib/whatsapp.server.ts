@@ -182,6 +182,13 @@ export async function runDueSchedules(db: Db, now = new Date()) {
 const STATUS_RANK: Record<string, number> = { accepted: 0, sent: 1, failed: 2, delivered: 3, read: 4 };
 const UNMATCHED_GIVE_UP_MS = 48 * 3_600_000;
 
+function failureText(code: unknown, detail: unknown) {
+  // 131047: outside Meta's 24-hour window, only an approved message can be delivered.
+  if (Number(code) === 131047)
+    return "O WhatsApp ainda está analisando este texto. Até a aprovação, a mensagem só chega para quem conversou com o número da empresa nas últimas 24 horas.";
+  return typeof detail === "string" ? detail : "O WhatsApp não entregou a mensagem.";
+}
+
 async function applyStatus(db: Db, raw: unknown): Promise<boolean> {
   const status = record(raw);
   const id = status["id"];
@@ -224,7 +231,7 @@ async function applyStatus(db: Db, raw: unknown): Promise<boolean> {
         .from("whatsapp_schedules")
         .update({
           last_status: state,
-          last_error: state === "failed" ? (typeof detail === "string" ? detail : "O WhatsApp não entregou a mensagem.") : null,
+          last_error: state === "failed" ? failureText(first["code"], detail) : null,
         })
         .eq("id", message.schedule_id);
       if (scheduleError) throw new Error(scheduleError.message);
