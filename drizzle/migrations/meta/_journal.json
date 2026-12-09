@@ -50,6 +50,13 @@
       "when": 1796818144666,
       "tag": "0006_whatsapp_schedule_weekdays",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796819327681,
+      "tag": "0007_whatsapp_schedule_operating_hours",
+      "breakpoints": true
     }
   ]
 }

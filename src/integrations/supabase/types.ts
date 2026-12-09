@@ -413,6 +413,8 @@ export type Database = {
           updated_at: string
           user_id: string
           weekdays: number[]
+          window_end: string | null
+          window_start: string | null
         }
         ComputedFields: never
         Insert: {
@@ -436,6 +438,8 @@ export type Database = {
           updated_at?: string
           user_id: string
           weekdays?: number[]
+          window_end?: string | null
+          window_start?: string | null
         }
         Update: {
           active?: boolean
@@ -458,6 +462,8 @@ export type Database = {
           updated_at?: string
           user_id?: string
           weekdays?: number[]
+          window_end?: string | null
+          window_start?: string | null
         }
         Relationships: []
       }

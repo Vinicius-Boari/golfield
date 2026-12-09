@@ -91,4 +91,43 @@ describe("Mensagens programadas de WhatsApp", () => {
       "*Mensagem Automatica:*\nJá formatada",
     );
   });
+  test("respeita o horário de funcionamento nos envios repetidos", () => {
+    // 10/12/2026 é quinta; 09:00 BRT = 12:00 UTC. Janela 08:00 às 18:00 BRT (11:00 às 21:00 UTC).
+    const start = new Date("2026-12-10T12:00:00Z");
+    const window = { start: "08:00", end: "18:00" };
+    // 17:00 BRT (20:00 UTC): próximo de 2h seria 19:00 BRT (fora) -> pula para sexta 08:00 BRT (11:00 UTC).
+    assert.equal(
+      nextRunAfter(start, 2, "hours", new Date("2026-12-10T20:00:00Z"), [1, 2, 3, 4, 5], window).toISOString(),
+      "2026-12-11T11:00:00.000Z",
+    );
+    // Na sexta às 08:00 BRT (11:00 UTC), o próximo sai às 10:00 BRT (13:00 UTC).
+    assert.equal(
+      nextRunAfter(start, 2, "hours", new Date("2026-12-11T11:00:00Z"), [1, 2, 3, 4, 5], window).toISOString(),
+      "2026-12-11T13:00:00.000Z",
+    );
+    // Sexta às 18:00 BRT (21:00 UTC), só seg-sex -> pula fim de semana e volta segunda 08:00 BRT (11:00 UTC).
+    assert.equal(
+      nextRunAfter(start, 2, "hours", new Date("2026-12-11T21:00:00Z"), [1, 2, 3, 4, 5], window).toISOString(),
+      "2026-12-14T11:00:00.000Z",
+    );
+    // Primeiro envio marcado antes das 08:00 BRT (06:00 BRT = 09:00 UTC) espera até 08:00 BRT (11:00 UTC).
+    assert.equal(
+      nextRunAfter(
+        new Date("2026-12-10T09:00:00Z"),
+        1,
+        "hours",
+        new Date("2026-12-10T08:00:00Z"),
+        [0, 1, 2, 3, 4, 5, 6],
+        window,
+      ).toISOString(),
+      "2026-12-10T11:00:00.000Z",
+    );
+  });
+  test("valida horário de funcionamento (início antes do término)", () => {
+    assert.equal(scheduleSchema.safeParse({ ...base, windowStart: "08:00", windowEnd: "18:00" }).success, true);
+    assert.equal(scheduleSchema.safeParse({ ...base, windowStart: null, windowEnd: null }).success, true);
+    assert.equal(scheduleSchema.safeParse({ ...base, windowStart: "18:00", windowEnd: "08:00" }).success, false);
+    assert.equal(scheduleSchema.safeParse({ ...base, windowStart: "08:00", windowEnd: "08:00" }).success, false);
+    assert.equal(scheduleSchema.safeParse({ ...base, windowStart: "08:00", windowEnd: null }).success, false);
+  });
 });

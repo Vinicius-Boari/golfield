@@ -7,6 +7,7 @@ import {
   formatAutomaticMessage,
   nextRunAfter,
   type IntervalUnit,
+  type OperatingWindow,
   type ScheduleInput,
 } from "./whatsapp-schedule";
 
@@ -51,6 +52,9 @@ function record(value: unknown): Record<string, unknown> {
 }
 function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+function operatingWindow(start: string | null | undefined, end: string | null | undefined): OperatingWindow | null {
+  return start && end ? { start, end } : null;
 }
 
 // ---- Templates: Meta only delivers business-initiated messages outside the 24h window through an approved template.
@@ -173,6 +177,7 @@ export async function runDueSchedules(db: Db, now = new Date()) {
         schedule.interval_unit as IntervalUnit,
         now,
         schedule.weekdays,
+        operatingWindow(schedule.window_start, schedule.window_end),
       );
       // Claim the run: only the caller that moves next_run_at forward sends the message.
       const { data: claimed, error: claimError } = await db
@@ -343,6 +348,8 @@ function toDto(row: ScheduleRow) {
     intervalUnit: row.interval_unit as IntervalUnit,
     active: row.active,
     weekdays: row.weekdays,
+    windowStart: row.window_start,
+    windowEnd: row.window_end,
     nextRunAt: row.next_run_at,
     templateStatus: row.template_status,
     lastSentAt: row.last_sent_at,
@@ -375,6 +382,7 @@ async function ownSchedule(identity: ChatIdentity, id: string) {
 
 export async function saveSchedule(identity: ChatIdentity, input: ScheduleInput & { id?: string | undefined }) {
   const now = new Date();
+  const window = operatingWindow(input.windowStart, input.windowEnd);
   const fields = {
     name: input.name,
     ddd: input.ddd,
@@ -386,12 +394,15 @@ export async function saveSchedule(identity: ChatIdentity, input: ScheduleInput 
     interval_unit: input.intervalUnit,
     active: input.active,
     weekdays: input.weekdays,
+    window_start: window?.start ?? null,
+    window_end: window?.end ?? null,
     next_run_at: nextRunAfter(
       new Date(input.startAt),
       input.intervalValue,
       input.intervalUnit,
       now,
       input.weekdays,
+      window,
     ).toISOString(),
     updated_at: now.toISOString(),
   };
@@ -428,6 +439,7 @@ export async function setScheduleActive(identity: ChatIdentity, id: string, acti
     current.interval_unit as IntervalUnit,
     new Date(),
     current.weekdays,
+    operatingWindow(current.window_start, current.window_end),
   );
   const { error } = await identity.supabase
     .from("whatsapp_schedules")

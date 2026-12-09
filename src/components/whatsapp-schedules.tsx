@@ -33,6 +33,7 @@ import {
   WEEKDAY_LABELS,
   WEEKDAY_ORDER,
   describeWeekdays,
+  describeWindow,
   formatPhone,
   scheduleSchema,
   type IntervalUnit,
@@ -50,6 +51,9 @@ type FormState = {
   intervalValue: string;
   intervalUnit: IntervalUnit;
   weekdays: number[];
+  useWindow: boolean;
+  windowStart: string;
+  windowEnd: string;
   active: boolean;
 };
 
@@ -70,6 +74,9 @@ function emptyForm(): FormState {
     intervalValue: "1",
     intervalUnit: "days",
     weekdays: ALL_WEEKDAYS,
+    useWindow: false,
+    windowStart: "08:00",
+    windowEnd: "18:00",
     active: true,
   };
 }
@@ -131,6 +138,8 @@ function WhatsappPanel() {
         intervalValue: Number(state.intervalValue),
         intervalUnit: state.intervalUnit,
         weekdays: state.weekdays,
+        windowStart: state.useWindow ? state.windowStart : null,
+        windowEnd: state.useWindow ? state.windowEnd : null,
         active: state.active,
       });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Confira os dados.");
@@ -287,6 +296,43 @@ function WhatsappPanel() {
           </div>
           <p className="text-xs text-muted-foreground">A mensagem só é enviada nos dias marcados.</p>
         </div>
+        <div className="space-y-3">
+          <div className="flex items-center gap-3">
+            <Switch id="wa-window" checked={form.useWindow} onCheckedChange={(useWindow) => set({ useWindow })} />
+            <Label htmlFor="wa-window">Horário de funcionamento</Label>
+          </div>
+          {form.useWindow ? (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="wa-window-start" className="text-xs text-muted-foreground">
+                  Das
+                </Label>
+                <Input
+                  id="wa-window-start"
+                  type="time"
+                  value={form.windowStart}
+                  onChange={(e) => set({ windowStart: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="wa-window-end" className="text-xs text-muted-foreground">
+                  Até
+                </Label>
+                <Input
+                  id="wa-window-end"
+                  type="time"
+                  value={form.windowEnd}
+                  onChange={(e) => set({ windowEnd: e.target.value })}
+                />
+              </div>
+              <p className="col-span-2 text-xs text-muted-foreground">
+                A mensagem só é enviada dentro desse horário (horário de Brasília).
+              </p>
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground">Sem limite: envia em qualquer horário do dia.</p>
+          )}
+        </div>
         <div className="flex items-center gap-3">
           <Switch id="wa-active" checked={form.active} onCheckedChange={(active) => set({ active })} />
           <Label htmlFor="wa-active">Envio ativo</Label>
@@ -362,6 +408,7 @@ function WhatsappPanel() {
             </div>
             <p className="text-xs text-muted-foreground">
               A cada {s.intervalValue} {UNIT_LABELS[s.intervalUnit]} · {describeWeekdays(s.weekdays)} ·{" "}
+              {describeWindow(s.windowStart, s.windowEnd) ? `${describeWindow(s.windowStart, s.windowEnd)} · ` : ""}
               {s.active ? `próximo envio ${formatDate(s.nextRunAt)}` : "envio pausado"}
             </p>
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -408,6 +455,9 @@ function WhatsappPanel() {
                     intervalValue: String(s.intervalValue),
                     intervalUnit: s.intervalUnit,
                     weekdays: s.weekdays,
+                    useWindow: !!(s.windowStart && s.windowEnd),
+                    windowStart: s.windowStart ?? "08:00",
+                    windowEnd: s.windowEnd ?? "18:00",
                     active: s.active,
                   })
                 }

@@ -53,6 +53,26 @@ export const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
 // Weekdays are counted in Brazil's official time (UTC-3, no daylight saving), wherever the server runs.
 const BRAZIL_OFFSET_MS = -3 * 3_600_000;
 const DAY_MS = 86_400_000;
+const TIME_OF_DAY_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export type OperatingWindow = { start: string; end: string };
+
+function timeOfDayMs(hhmm: string) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return ((h ?? 0) * 60 + (m ?? 0)) * 60_000;
+}
+
+function brazilDayIndex(ms: number) {
+  return Math.floor((ms + BRAZIL_OFFSET_MS) / DAY_MS);
+}
+
+function brazilDayOrigin(dayIndex: number) {
+  return dayIndex * DAY_MS - BRAZIL_OFFSET_MS;
+}
+
+export function describeWindow(start: string | null | undefined, end: string | null | undefined) {
+  return start && end ? `das ${start} às ${end}` : null;
+}
 
 export function brazilWeekday(date: Date) {
   return new Date(date.getTime() + BRAZIL_OFFSET_MS).getUTCDay();
@@ -67,7 +87,7 @@ export function describeWeekdays(weekdays: number[]) {
 
 /**
  * Next send on the grid start + n × interval: the start itself while it is still ahead, otherwise strictly
- * after `now` (missed sends are skipped, never bunched). Only days in `weekdays` count.
+ * after `now` (missed sends are skipped, never bunched). Only days in `weekdays` and times inside `window` count.
  */
 export function nextRunAfter(
   startAt: Date,
@@ -75,15 +95,52 @@ export function nextRunAfter(
   unit: IntervalUnit,
   now: Date,
   weekdays: number[] = ALL_WEEKDAYS,
+  window?: OperatingWindow | null,
 ) {
   const start = startAt.getTime();
   const step = intervalMs(value, unit);
   let from = start > now.getTime() ? start : now.getTime() + 1;
+  if (window) {
+    const startMs = timeOfDayMs(window.start);
+    const endMs = timeOfDayMs(window.end);
+    if (step < DAY_MS) {
+      const firstDay = brazilDayIndex(from);
+      const startDay = brazilDayIndex(start);
+      for (let offset = 0; offset < 8; offset++) {
+        const day = firstDay + offset;
+        const origin = brazilDayOrigin(day);
+        if (!weekdays.includes(brazilWeekday(new Date(origin)))) continue;
+        const winStart = origin + startMs;
+        const winEnd = origin + endMs;
+        const anchor = day === startDay && start >= winStart && start <= winEnd ? start : winStart;
+        const earliest = Math.max(from, anchor);
+        if (earliest > winEnd) continue;
+        const candidate = anchor + Math.ceil((earliest - anchor) / step) * step;
+        if (candidate <= winEnd) return new Date(candidate);
+      }
+      return new Date(brazilDayOrigin(firstDay + 1) + startMs);
+    }
+    const base = start + Math.ceil((from - start) / step) * step;
+    let day = brazilDayIndex(base);
+    let tod = base + BRAZIL_OFFSET_MS - day * DAY_MS;
+    if (tod < startMs) tod = startMs;
+    else if (tod > endMs) {
+      day += 1;
+      tod = startMs;
+    }
+    for (let offset = 0; offset < 8; offset++) {
+      const origin = brazilDayOrigin(day + offset);
+      if (!weekdays.includes(brazilWeekday(new Date(origin)))) continue;
+      const candidate = origin + tod;
+      if (candidate >= from) return new Date(candidate);
+    }
+    return new Date(brazilDayOrigin(day) + tod);
+  }
   for (let attempt = 0; attempt < 8; attempt++) {
     const candidate = start + Math.ceil((from - start) / step) * step;
     if (weekdays.includes(brazilWeekday(new Date(candidate)))) return new Date(candidate);
     // Skip to the first moment of the next day in Brazil and look again.
-    from = (Math.floor((candidate + BRAZIL_OFFSET_MS) / DAY_MS) + 1) * DAY_MS - BRAZIL_OFFSET_MS;
+    from = brazilDayOrigin(brazilDayIndex(candidate) + 1);
   }
   return new Date(from);
 }
@@ -102,10 +159,29 @@ export const scheduleSchema = z
       .min(1, "Escolha pelo menos um dia da semana.")
       .max(7)
       .transform((days) => [...new Set(days)].sort()),
+    windowStart: z.string().regex(TIME_OF_DAY_RE, "Informe o horário de início.").nullable().optional(),
+    windowEnd: z.string().regex(TIME_OF_DAY_RE, "Informe o horário de término.").nullable().optional(),
     active: z.boolean(),
   })
   .refine((v) => intervalMs(v.intervalValue, v.intervalUnit) >= MIN_INTERVAL_MS, {
     message: "O menor intervalo possível é de 60 segundos (1 minuto).",
     path: ["intervalValue"],
+  })
+  .superRefine((v, ctx) => {
+    const hasStart = !!v.windowStart;
+    const hasEnd = !!v.windowEnd;
+    if (hasStart !== hasEnd) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Informe o horário de início e o de término.",
+        path: [hasStart ? "windowEnd" : "windowStart"],
+      });
+    } else if (v.windowStart && v.windowEnd && v.windowStart >= v.windowEnd) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "O horário de término deve ser depois do horário de início.",
+        path: ["windowEnd"],
+      });
+    }
   });
 export type ScheduleInput = z.infer<typeof scheduleSchema>;
