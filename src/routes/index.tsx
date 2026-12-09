@@ -819,15 +819,49 @@ function DashboardContent({
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const topScrollRef = useRef<HTMLDivElement>(null);
   const topScrollContentRef = useRef<HTMLDivElement>(null);
+  const floatingHeadRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const tableScroll = tableScrollRef.current;
     const topScroll = topScrollRef.current;
     const topContent = topScrollContentRef.current;
-    if (!tableScroll || !topScroll || !topContent) return;
+    const floatingHead = floatingHeadRef.current;
+    if (!tableScroll || !topScroll || !topContent || !floatingHead) return;
+    const updatePosition = () => {
+      const rect = tableScroll.getBoundingClientRect();
+      const panelBottom = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const top = Math.max(0, panelBottom);
+      const headHeight = tableScroll.querySelector("thead")?.getBoundingClientRect().height ?? 48;
+      const fixed = !isPrintingAll && !isGeneratingPdf && rect.top < top + 14 && rect.bottom > top + 14 + headHeight;
+      floatingHead.style.display = fixed ? "block" : "none";
+      topScroll.classList.toggle("orders-table-top-scroll-fixed", fixed);
+      if (fixed) {
+        for (const element of [topScroll, floatingHead]) {
+          element.style.left = `${rect.left}px`;
+          element.style.width = `${tableScroll.clientWidth}px`;
+        }
+        topScroll.style.top = `${top}px`;
+        floatingHead.style.top = `${top + 14}px`;
+        floatingHead.scrollLeft = tableScroll.scrollLeft;
+      } else {
+        topScroll.style.removeProperty("left");
+        topScroll.style.removeProperty("width");
+        topScroll.style.removeProperty("top");
+      }
+    };
     const updateWidth = () => {
       topContent.style.width = `${tableScroll.scrollWidth}px`;
       topScroll.scrollLeft = tableScroll.scrollLeft;
+      const table = tableScroll.querySelector("table");
+      const floatingTable = floatingHead.querySelector("table");
+      if (table && floatingTable) {
+        floatingTable.style.width = `${table.getBoundingClientRect().width}px`;
+        const widths = Array.from(table.querySelectorAll("thead th"), (cell) => cell.getBoundingClientRect().width);
+        floatingTable.querySelectorAll("th").forEach((cell, index) => {
+          cell.style.width = `${widths[index] ?? 0}px`;
+        });
+      }
+      updatePosition();
     };
     updateWidth();
     const observer = new ResizeObserver(updateWidth);
@@ -835,9 +869,13 @@ function DashboardContent({
     const table = tableScroll.querySelector("table");
     if (table) observer.observe(table);
     window.addEventListener("resize", updateWidth);
+    window.addEventListener("scroll", updatePosition, { passive: true });
+    tableScroll.addEventListener("scroll", updatePosition, { passive: true });
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", updateWidth);
+      window.removeEventListener("scroll", updatePosition);
+      tableScroll.removeEventListener("scroll", updatePosition);
     };
   }, [headers, rows.length, page, isPrintingAll, isGeneratingPdf]);
 
@@ -1013,6 +1051,42 @@ function DashboardContent({
     setPage(1);
     setShowOnlyEnvio(false);
   };
+
+  const renderTableHead = () => (
+    <thead className="bg-muted/40">
+      <tr>
+        <th className="px-3 py-3 w-8 no-print">
+          <input
+            type="checkbox"
+            aria-label="Selecionar todos desta página"
+            checked={allPageSelected}
+            onChange={togglePage}
+            className="h-4 w-4 accent-primary cursor-pointer"
+          />
+        </th>
+        <th className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap no-print">
+          Ações
+        </th>
+        {tableHeaders.map((h) => (
+          <th
+            key={h}
+            className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap select-none cursor-pointer hover:text-foreground"
+            onClick={() => toggleSort(h)}
+          >
+            <span className="inline-flex items-center gap-1">
+              {pedidoColumns.includes(h) ? "Pedido" : h}
+              <ChevronsUpDown
+                className={cn("h-3 w-3", sortKey === h ? "opacity-100" : "opacity-30")}
+              />
+            </span>
+          </th>
+        ))}
+        <th className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap no-print">
+          Ações
+        </th>
+      </tr>
+    </thead>
+  );
 
   return (
     <div ref={reportRef} className={cn("space-y-7", isGeneratingPdf && "pdf-mode")}>
@@ -1287,25 +1361,32 @@ function DashboardContent({
             onSaved={refetch}
           />
         )}
+        <div ref={floatingHeadRef} className="orders-table-floating-head no-print" role="region" aria-label="Cabeçalho fixo dos pedidos" style={{ display: "none" }}>
+          <table className="dashboard-table text-sm" style={{ tableLayout: "fixed" }}>
+            {renderTableHead()}
+          </table>
+        </div>
         <div className="rounded-lg border bg-card overflow-hidden">
-          <div
-            ref={topScrollRef}
-            className="orders-table-top-scroll overflow-x-auto overflow-y-hidden scrollbar-thin no-print"
-            role="region"
-            aria-label="Rolagem horizontal superior da tabela"
-            tabIndex={0}
-            style={isPrintingAll || isGeneratingPdf ? { display: "none" } : undefined}
-            onScroll={(event) => {
-              if (tableScrollRef.current)
-                tableScrollRef.current.scrollLeft = event.currentTarget.scrollLeft;
-            }}
-          >
+          <div className="orders-table-top-scroll-slot">
             <div
-              ref={topScrollContentRef}
-              className="h-px"
-              style={{ height: 1 }}
-              aria-hidden="true"
-            />
+              ref={topScrollRef}
+              className="orders-table-top-scroll overflow-x-auto overflow-y-hidden scrollbar-thin no-print"
+              role="region"
+              aria-label="Rolagem horizontal superior da tabela"
+              tabIndex={0}
+              style={isPrintingAll || isGeneratingPdf ? { display: "none" } : undefined}
+              onScroll={(event) => {
+                if (tableScrollRef.current)
+                  tableScrollRef.current.scrollLeft = event.currentTarget.scrollLeft;
+              }}
+            >
+              <div
+                ref={topScrollContentRef}
+                className="h-px"
+                style={{ height: 1 }}
+                aria-hidden="true"
+              />
+            </div>
           </div>
           <div
             ref={tableScrollRef}
@@ -1321,39 +1402,7 @@ function DashboardContent({
             }}
           >
             <table className="dashboard-table w-full text-sm">
-              <thead className="bg-muted/40">
-                <tr>
-                  <th className="px-3 py-3 w-8 no-print">
-                    <input
-                      type="checkbox"
-                      aria-label="Selecionar todos desta página"
-                      checked={allPageSelected}
-                      onChange={togglePage}
-                      className="h-4 w-4 accent-primary cursor-pointer"
-                    />
-                  </th>
-                  <th className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap no-print">
-                    Ações
-                  </th>
-                  {tableHeaders.map((h) => (
-                    <th
-                      key={h}
-                      className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap select-none cursor-pointer hover:text-foreground"
-                      onClick={() => toggleSort(h)}
-                    >
-                      <span className="inline-flex items-center gap-1">
-                        {pedidoColumns.includes(h) ? "Pedido" : h}
-                        <ChevronsUpDown
-                          className={cn("h-3 w-3", sortKey === h ? "opacity-100" : "opacity-30")}
-                        />
-                      </span>
-                    </th>
-                  ))}
-                  <th className="text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground px-4 py-3 whitespace-nowrap no-print">
-                    Ações
-                  </th>
-                </tr>
-              </thead>
+              {renderTableHead()}
               <tbody>
                 <AnimatePresence initial={false}>
                   {(isPrintingAll || isGeneratingPdf || window.matchMedia("print").matches

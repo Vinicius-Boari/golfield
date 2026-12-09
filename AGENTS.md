@@ -19,3 +19,5 @@
 - WhatsApp sends go through the connector gateway in `whatsapp.server.ts`, each fixed message gets its own Meta template (used once approved, plain text otherwise), and every callback is stored in `whatsapp_webhook_events` by `/api/public/whatsapp/webhook` before processing, because delivery state is only known from stored callbacks.
 - The dashboard session cookie is `SameSite=Lax` everywhere except the embedded Lovable preview hosts, where it is `SameSite=None; Secure; Partitioned`, because a lax cookie is never stored inside the editor's frame and partitioning keeps it unusable from other sites.
 - The global stylesheet hides nothing in print media; order lists print only through the standalone layout in `print-orders.ts`, so printing or capturing any page shows it as on screen.
+
+- Orders use one shared interactive header renderer for the original table and its viewport-fixed copy; synchronize measured cell widths and scroll offsets, positioning the copy below the dashboard bar, because container-only sticky headers disappear during page scrolling.

@@ -267,6 +267,16 @@
   input[type="date"] { min-width: 0; }
   .dark { color-scheme: dark; }
 }
+.orders-table-top-scroll-slot { height: 14px; }
+.orders-table-top-scroll-fixed { position: fixed; z-index: 25; }
+.orders-table-floating-head {
+  position: fixed;
+  z-index: 25;
+  overflow: hidden;
+  background: var(--card);
+  box-shadow: 0 2px 3px var(--border);
+}
+.orders-table-floating-head th { position: static !important; }
 .orders-table-top-scroll {
   height: 14px;
   border-bottom: 1px solid var(--border);
@@ -289,4 +299,10 @@
 .dashboard-table td:nth-child(3) { font-weight: 700; color: var(--foreground); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media print {
+  .orders-table-floating-head, .orders-table-top-scroll-slot { display: none !important; }
+  .orders-table-scroll { max-height: none; overflow: visible; }
+  .dashboard-table thead th { position: static; }
 }

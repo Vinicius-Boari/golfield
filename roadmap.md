@@ -1,6 +1,6 @@
 # Chat de IA no GolField
 
-- [x] Fixar o cabeçalho da tabela durante a rolagem e adicionar barra horizontal superior sincronizada com a inferior, preservando impressão e PDF — cabeçalho, largura e sincronização nos dois sentidos verificados no navegador.
+- [x] Corrigir o cabeçalho para permanecer abaixo da barra do painel ao rolar a página, mantendo a rolagem superior fixa e sincronizada — conferido com login real, alinhamento das colunas, rolagem nos dois sentidos e ordenação no cabeçalho.
 
 - [x] Aplicar a nova ordem de 16 colunas aos meses atuais e futuros, incluindo L. Separação e L. Entrega; ocultar colunas ausentes ou antigas sem apagar dados e preservar edições, impressão e IA — 49 testes passaram e os 13 meses reais foram conferidos em leitura.
 
