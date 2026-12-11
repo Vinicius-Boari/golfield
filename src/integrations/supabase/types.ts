@@ -400,9 +400,11 @@ export type Database = {
           interval_unit: string
           interval_value: number
           last_error: string | null
+          last_report: string | null
           last_sent_at: string | null
           last_status: string | null
           message: string
+          mode: string
           name: string
           next_run_at: string
           number: string
@@ -425,9 +427,11 @@ export type Database = {
           interval_unit: string
           interval_value: number
           last_error?: string | null
+          last_report?: string | null
           last_sent_at?: string | null
           last_status?: string | null
           message: string
+          mode?: string
           name: string
           next_run_at: string
           number: string
@@ -449,9 +453,11 @@ export type Database = {
           interval_unit?: string
           interval_value?: number
           last_error?: string | null
+          last_report?: string | null
           last_sent_at?: string | null
           last_status?: string | null
           message?: string
+          mode?: string
           name?: string
           next_run_at?: string
           number?: string

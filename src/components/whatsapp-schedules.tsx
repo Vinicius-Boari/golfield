@@ -1,7 +1,16 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Loader2, MessageCircle, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  MessageCircle,
+  Pencil,
+  Plus,
+  Send,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +18,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -37,12 +52,14 @@ import {
   formatPhone,
   scheduleSchema,
   type IntervalUnit,
+  type ScheduleMode,
 } from "@/lib/whatsapp-schedule";
 
 const queryKey = ["whatsapp-schedules"] as const;
 type Schedule = Awaited<ReturnType<typeof listWhatsappSchedules>>["schedules"][number];
 type FormState = {
   id?: string;
+  mode: ScheduleMode;
   name: string;
   ddd: string;
   number: string;
@@ -66,6 +83,7 @@ function formatDate(iso: string) {
 }
 function emptyForm(): FormState {
   return {
+    mode: "fixed",
     name: "",
     ddd: "",
     number: "",
@@ -87,7 +105,9 @@ const STATUS_LABELS: Record<string, string> = {
   delivered: "Entregue",
   read: "Lida",
   failed: "Falhou",
+  generating: "IA escrevendo",
 };
+const GENERATING_LIMIT_MS = 3 * 60_000;
 
 export function WhatsappSchedules() {
   const [open, setOpen] = useState(false);
@@ -107,7 +127,10 @@ export function WhatsappSchedules() {
       <DialogContent className="sm:max-w-2xl max-h-[88dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Mensagens de WhatsApp</DialogTitle>
-          <DialogDescription>Números cadastrados e mensagens fixas enviadas no horário programado</DialogDescription>
+          <DialogDescription>
+            Números cadastrados com mensagens fixas ou relatórios da IA enviados no horário
+            programado
+          </DialogDescription>
         </DialogHeader>
         {open && <WhatsappPanel />}
       </DialogContent>
@@ -130,6 +153,7 @@ function WhatsappPanel() {
   const saveMutation = useMutation({
     mutationFn: async (state: FormState) => {
       const parsed = scheduleSchema.safeParse({
+        mode: state.mode,
         name: state.name,
         ddd: state.ddd,
         number: state.number,
@@ -186,20 +210,38 @@ function WhatsappPanel() {
           saveMutation.mutate(form);
         }}
       >
-        <Button type="button" variant="ghost" size="sm" className="-ml-2" onClick={() => setForm(null)}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2"
+          onClick={() => setForm(null)}
+        >
           <ArrowLeft className="size-4" />
           Voltar
         </Button>
         <div className="space-y-2">
           <Label htmlFor="wa-name">Nome</Label>
-          <Input id="wa-name" value={form.name} maxLength={100} onChange={(e) => set({ name: e.target.value })} />
+          <Input
+            id="wa-name"
+            value={form.name}
+            maxLength={100}
+            onChange={(e) => set({ name: e.target.value })}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor="wa-ddd">Número de WhatsApp</Label>
           <div className="grid grid-cols-[auto_5rem_minmax(0,1fr)] gap-2">
-            <span className="h-9 px-3 rounded-md border bg-muted text-sm font-medium flex items-center">+55</span>
+            <span className="h-9 px-3 rounded-md border bg-muted text-sm font-medium flex items-center">
+              +55
+            </span>
             <div className="relative">
-              <span aria-hidden className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">(</span>
+              <span
+                aria-hidden
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+              >
+                (
+              </span>
               <Input
                 id="wa-ddd"
                 aria-label="DDD"
@@ -210,29 +252,77 @@ function WhatsappPanel() {
                 value={form.ddd}
                 onChange={(e) => set({ ddd: e.target.value.replace(/\D/g, "").slice(0, 2) })}
               />
-              <span aria-hidden className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">)</span>
+              <span
+                aria-hidden
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+              >
+                )
+              </span>
             </div>
             <Input
               aria-label="Número"
               placeholder="XXXXX-XXXX"
               inputMode="numeric"
               maxLength={10}
-              value={form.number.length > 5 ? `${form.number.slice(0, 5)}-${form.number.slice(5)}` : form.number}
+              value={
+                form.number.length > 5
+                  ? `${form.number.slice(0, 5)}-${form.number.slice(5)}`
+                  : form.number
+              }
               onChange={(e) => set({ number: e.target.value.replace(/\D/g, "").slice(0, 9) })}
             />
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="wa-message">Mensagem fixa</Label>
+          <Label id="wa-mode">O que enviar</Label>
+          <div role="group" aria-labelledby="wa-mode" className="grid grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant={form.mode === "fixed" ? "default" : "outline"}
+              aria-pressed={form.mode === "fixed"}
+              onClick={() => set({ mode: "fixed" })}
+            >
+              <MessageCircle className="size-4" />
+              Mensagem fixa
+            </Button>
+            <Button
+              type="button"
+              variant={form.mode === "ai" ? "default" : "outline"}
+              aria-pressed={form.mode === "ai"}
+              onClick={() => set({ mode: "ai" })}
+            >
+              <Sparkles className="size-4" />
+              Contexto para a IA
+            </Button>
+          </div>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="wa-message">{form.mode === "ai" ? "Contexto" : "Mensagem fixa"}</Label>
           <Textarea
             id="wa-message"
             rows={4}
             maxLength={1000}
+            placeholder={
+              form.mode === "ai"
+                ? "Ex.: Faça um relatório com o total de pedidos, quantos estão liberados, quantos foram entregues e quais ainda estão sem conferência."
+                : undefined
+            }
             value={form.message}
             onChange={(e) => set({ message: e.target.value })}
           />
           <p className="text-xs text-muted-foreground">
-            Enviada automaticamente com <strong>{AUTOMATIC_MESSAGE_HEADER}</strong> em negrito na primeira linha.
+            {form.mode === "ai" ? (
+              <>
+                A cada envio, a GolField IA lê os pedidos do mês atual, faz o que você pediu aqui e
+                manda o resultado com <strong>{AUTOMATIC_MESSAGE_HEADER}</strong> na primeira linha.
+                Usa a sua conta ChatGPT conectada.
+              </>
+            ) : (
+              <>
+                Enviada automaticamente com <strong>{AUTOMATIC_MESSAGE_HEADER}</strong> em negrito
+                na primeira linha.
+              </>
+            )}
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -256,7 +346,10 @@ function WhatsappPanel() {
                 value={form.intervalValue}
                 onChange={(e) => set({ intervalValue: e.target.value })}
               />
-              <Select value={form.intervalUnit} onValueChange={(v) => set({ intervalUnit: v as IntervalUnit })}>
+              <Select
+                value={form.intervalUnit}
+                onValueChange={(v) => set({ intervalUnit: v as IntervalUnit })}
+              >
                 <SelectTrigger aria-label="Unidade de tempo">
                   <SelectValue />
                 </SelectTrigger>
@@ -269,7 +362,11 @@ function WhatsappPanel() {
                 </SelectContent>
               </Select>
             </div>
-            <p className="text-xs text-muted-foreground">Menor intervalo: 60 segundos.</p>
+            <p className="text-xs text-muted-foreground">
+              {form.mode === "ai"
+                ? "Menor intervalo com a IA: 15 minutos."
+                : "Menor intervalo: 60 segundos."}
+            </p>
           </div>
         </div>
         <div className="space-y-2">
@@ -286,7 +383,11 @@ function WhatsappPanel() {
                   aria-pressed={selected}
                   className="w-14"
                   onClick={() =>
-                    set({ weekdays: selected ? form.weekdays.filter((d) => d !== day) : [...form.weekdays, day] })
+                    set({
+                      weekdays: selected
+                        ? form.weekdays.filter((d) => d !== day)
+                        : [...form.weekdays, day],
+                    })
                   }
                 >
                   {WEEKDAY_LABELS[day]}
@@ -294,11 +395,17 @@ function WhatsappPanel() {
               );
             })}
           </div>
-          <p className="text-xs text-muted-foreground">A mensagem só é enviada nos dias marcados.</p>
+          <p className="text-xs text-muted-foreground">
+            A mensagem só é enviada nos dias marcados.
+          </p>
         </div>
         <div className="space-y-3">
           <div className="flex items-center gap-3">
-            <Switch id="wa-window" checked={form.useWindow} onCheckedChange={(useWindow) => set({ useWindow })} />
+            <Switch
+              id="wa-window"
+              checked={form.useWindow}
+              onCheckedChange={(useWindow) => set({ useWindow })}
+            />
             <Label htmlFor="wa-window">Horário de funcionamento</Label>
           </div>
           {form.useWindow ? (
@@ -330,11 +437,17 @@ function WhatsappPanel() {
               </p>
             </div>
           ) : (
-            <p className="text-xs text-muted-foreground">Sem limite: envia em qualquer horário do dia.</p>
+            <p className="text-xs text-muted-foreground">
+              Sem limite: envia em qualquer horário do dia.
+            </p>
           )}
         </div>
         <div className="flex items-center gap-3">
-          <Switch id="wa-active" checked={form.active} onCheckedChange={(active) => set({ active })} />
+          <Switch
+            id="wa-active"
+            checked={form.active}
+            onCheckedChange={(active) => set({ active })}
+          />
           <Label htmlFor="wa-active">Envio ativo</Label>
         </div>
         <Button type="submit" disabled={saveMutation.isPending} className="w-full sm:w-auto">
@@ -349,8 +462,8 @@ function WhatsappPanel() {
     return (
       <div className="space-y-4 border-t pt-5">
         <p className="text-sm">
-          Excluir <strong>{removing.name}</strong> ({formatPhone(removing.ddd, removing.number)})? As mensagens
-          programadas para este número deixam de ser enviadas.
+          Excluir <strong>{removing.name}</strong> ({formatPhone(removing.ddd, removing.number)})?
+          As mensagens programadas para este número deixam de ser enviadas.
         </p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => setRemoving(null)}>
@@ -374,8 +487,8 @@ function WhatsappPanel() {
     <section className="space-y-4 border-t pt-5">
       {list.data && !list.data.connected && (
         <p className="border-l-2 border-warning pl-3 text-sm text-muted-foreground">
-          O WhatsApp da empresa ainda não está conectado. Você já pode cadastrar os números; os envios começam assim
-          que a conexão for concluída.
+          O WhatsApp da empresa ainda não está conectado. Você já pode cadastrar os números; os
+          envios começam assim que a conexão for concluída.
         </p>
       )}
       <Button onClick={() => setForm(emptyForm())}>
@@ -383,7 +496,9 @@ function WhatsappPanel() {
         Adicionar número
       </Button>
       {list.isLoading && <Loader2 className="size-5 animate-spin text-muted-foreground" />}
-      {list.isError && <p className="text-sm text-destructive">Não foi possível carregar os números.</p>}
+      {list.isError && (
+        <p className="text-sm text-destructive">Não foi possível carregar os números.</p>
+      )}
       {list.data && schedules.length === 0 && (
         <p className="text-sm text-muted-foreground">Nenhum número cadastrado ainda.</p>
       )}
@@ -402,24 +517,57 @@ function WhatsappPanel() {
                 onCheckedChange={(active) => toggleMutation.mutate({ id: s.id, active })}
               />
             </div>
-            <div className="text-sm whitespace-pre-wrap break-words line-clamp-4">
-              <p className="font-bold">{AUTOMATIC_MESSAGE_HEADER}</p>
-              <p>{s.message}</p>
-            </div>
+            {s.mode === "ai" ? (
+              <div className="space-y-2 text-sm break-words">
+                <p className="line-clamp-3 whitespace-pre-wrap">
+                  <Sparkles className="mr-1 inline size-3.5 text-primary" />
+                  <span className="font-semibold">Contexto para a IA:</span> {s.message}
+                </p>
+                {s.lastReport && (
+                  <div className="border-l-2 border-border pl-3 text-muted-foreground whitespace-pre-wrap line-clamp-6">
+                    <p className="font-bold text-foreground">{AUTOMATIC_MESSAGE_HEADER}</p>
+                    <p>{s.lastReport}</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-sm whitespace-pre-wrap break-words line-clamp-4">
+                <p className="font-bold">{AUTOMATIC_MESSAGE_HEADER}</p>
+                <p>{s.message}</p>
+              </div>
+            )}
             <p className="text-xs text-muted-foreground">
-              A cada {s.intervalValue} {UNIT_LABELS[s.intervalUnit]} · {describeWeekdays(s.weekdays)} ·{" "}
-              {describeWindow(s.windowStart, s.windowEnd) ? `${describeWindow(s.windowStart, s.windowEnd)} · ` : ""}
+              A cada {s.intervalValue} {UNIT_LABELS[s.intervalUnit]} ·{" "}
+              {describeWeekdays(s.weekdays)} ·{" "}
+              {describeWindow(s.windowStart, s.windowEnd)
+                ? `${describeWindow(s.windowStart, s.windowEnd)} · `
+                : ""}
               {s.active ? `próximo envio ${formatDate(s.nextRunAt)}` : "envio pausado"}
             </p>
             <div className="flex flex-wrap items-center gap-2 text-xs">
-              {s.lastStatus && s.lastSentAt ? (
+              {s.lastStatus === "generating" && s.lastSentAt ? (
+                Date.now() - new Date(s.lastSentAt).getTime() > GENERATING_LIMIT_MS ? (
+                  <Badge variant="destructive">
+                    A IA não concluiu a mensagem · {formatDate(s.lastSentAt)}
+                  </Badge>
+                ) : (
+                  <Badge variant="secondary">IA escrevendo a mensagem…</Badge>
+                )
+              ) : s.lastStatus && s.lastSentAt ? (
                 <Badge variant={s.lastStatus === "failed" ? "destructive" : "secondary"}>
                   {STATUS_LABELS[s.lastStatus] ?? s.lastStatus} · {formatDate(s.lastSentAt)}
                 </Badge>
               ) : (
                 <Badge variant="outline">Ainda não enviada</Badge>
               )}
-              {s.templateStatus === "PENDING" && <Badge variant="outline">Mensagem em análise pelo WhatsApp</Badge>}
+              {s.templateStatus === "PENDING" && (
+                <Badge variant="outline">Mensagem em análise pelo WhatsApp</Badge>
+              )}
+              {s.mode === "ai" && s.templateStatus === "APPROVED" && (
+                <Badge variant="outline">
+                  Fora das 24h de conversa, o relatório vai em uma linha só
+                </Badge>
+              )}
               {s.templateStatus === "REJECTED" && (
                 <Badge variant="destructive">Mensagem reprovada pelo WhatsApp</Badge>
               )}
@@ -447,6 +595,7 @@ function WhatsappPanel() {
                 onClick={() =>
                   setForm({
                     id: s.id,
+                    mode: s.mode,
                     name: s.name,
                     ddd: s.ddd,
                     number: s.number,

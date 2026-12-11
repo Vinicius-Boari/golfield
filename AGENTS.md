@@ -23,3 +23,4 @@
 
 - Orders use one shared interactive header renderer for the original table and its viewport-fixed copy; synchronize measured cell widths and scroll offsets, positioning the copy below the dashboard bar, because container-only sticky headers disappear during page scrolling.
 - Desktop sidebar collapse uses local React state and an always-visible header toggle; remove the matching content inset while collapsed, independently of the mobile drawer, to reclaim table space without changing navigation.
+- AI-written scheduled WhatsApp messages are generated in `whatsapp-report.server.ts` through the schedule owner's connected ChatGPT plan only (same fail-closed billing check as chat), from the current-month tab read server-side; free text is used inside Meta's 24-hour reply window and a one-variable approved template otherwise, because changing text cannot be pre-approved.

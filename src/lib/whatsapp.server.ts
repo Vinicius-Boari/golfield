@@ -6,9 +6,11 @@ import {
   buildPhone,
   formatAutomaticMessage,
   nextRunAfter,
+  singleLineText,
   type IntervalUnit,
   type OperatingWindow,
   type ScheduleInput,
+  type ScheduleMode,
 } from "./whatsapp-schedule";
 
 type Db = SupabaseClient<Database>;
@@ -43,36 +45,66 @@ async function gateway(path: string, method: string, body?: unknown) {
   } catch {
     json = null;
   }
-  if (!response.ok) console.error(`WhatsApp gateway ${method} ${path} failed [${response.status}]: ${text}`);
+  if (!response.ok)
+    console.error(`WhatsApp gateway ${method} ${path} failed [${response.status}]: ${text}`);
   return { ok: response.ok, status: response.status, text, json };
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
-function operatingWindow(start: string | null | undefined, end: string | null | undefined): OperatingWindow | null {
+function operatingWindow(
+  start: string | null | undefined,
+  end: string | null | undefined,
+): OperatingWindow | null {
   return start && end ? { start, end } : null;
 }
 
 // ---- Templates: Meta only delivers business-initiated messages outside the 24h window through an approved template.
 
 function templateBody(message: string) {
-  return formatAutomaticMessage(message.replace(/\t/g, " ").replace(/ {2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim());
+  return formatAutomaticMessage(
+    message
+      .replace(/\t/g, " ")
+      .replace(/ {2,}/g, " ")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim(),
+  );
 }
 
-async function createTemplate(message: string) {
+// An AI message changes on every send, so its approved text carries the report as one variable.
+// Meta refuses a variable at the very end, hence the closing line.
+const AI_TEMPLATE_BODY = formatAutomaticMessage(
+  "{{1}}\n\nEnviado automaticamente pelo painel GolField.",
+);
+const AI_TEMPLATE_EXAMPLE =
+  "Resumo de hoje: 42 pedidos no mês, 30 liberados, 25 entregues e 5 aguardando conferência.";
+
+async function createTemplate(message: string, mode: ScheduleMode) {
   if (!whatsappConnected()) return { name: null, status: null };
-  const suffix = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const suffix = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
   const name = `golfield_${suffix}`;
   try {
     const result = await gateway("/message_templates", "POST", {
       name,
       language: TEMPLATE_LANGUAGE,
       category: "UTILITY",
-      components: [{ type: "BODY", text: templateBody(message) }],
+      components: [
+        mode === "ai"
+          ? {
+              type: "BODY",
+              text: AI_TEMPLATE_BODY,
+              example: { body_text: [[AI_TEMPLATE_EXAMPLE]] },
+            }
+          : { type: "BODY", text: templateBody(message) },
+      ],
     });
     if (!result.ok) return { name: null, status: "ERROR" };
     const status = record(result.json)["status"];
@@ -93,14 +125,43 @@ async function deleteTemplate(name: string | null) {
 }
 
 async function readTemplateStatus(name: string) {
-  const result = await gateway(`/message_templates?name=${encodeURIComponent(name)}&fields=name,status`, "GET");
+  const result = await gateway(
+    `/message_templates?name=${encodeURIComponent(name)}&fields=name,status`,
+    "GET",
+  );
   if (!result.ok) return null;
-  const match = list(record(result.json)["data"]).map(record).find((t) => t["name"] === name);
+  const match = list(record(result.json)["data"])
+    .map(record)
+    .find((t) => t["name"] === name);
   const status = match?.["status"];
   return typeof status === "string" ? status : null;
 }
 
 // ---- Sending
+
+/** Meta lets free text through for 24 hours after the person writes to the company's number. */
+async function repliedRecently(db: Db, phone: string) {
+  const { data, error } = await db
+    .from("whatsapp_webhook_events")
+    .select("payload")
+    .eq("event", "whatsapp.message")
+    .gte("received_at", new Date(Date.now() - 23.5 * 3_600_000).toISOString())
+    .order("received_at", { ascending: false })
+    .limit(200);
+  if (error) return false;
+  // Brazilian numbers may arrive without the extra 9 after the DDD.
+  const key = (value: string) => (value.length === 13 ? value.slice(0, 4) + value.slice(5) : value);
+  return (data ?? []).some((event) =>
+    list(
+      record(record(list(record(list(record(event.payload)["entry"])[0])["changes"])[0])["value"])[
+        "messages"
+      ],
+    ).some((message) => {
+      const from = record(message)["from"];
+      return typeof from === "string" && key(from) === key(phone);
+    }),
+  );
+}
 
 export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
   const now = new Date().toISOString();
@@ -109,35 +170,83 @@ export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
   let viaTemplate = false;
   // What the person reads in the panel; the full provider answer stays in the send history.
   let shown: string | null = null;
-  try {
-    let templateStatus = schedule.template_status;
-    if (schedule.template_name && templateStatus !== "APPROVED" && templateStatus !== "REJECTED") {
-      const fresh = await readTemplateStatus(schedule.template_name);
-      if (fresh && fresh !== templateStatus) {
-        templateStatus = fresh;
-        await db.from("whatsapp_schedules").update({ template_status: fresh }).eq("id", schedule.id);
-      }
+  const ai = schedule.mode === "ai";
+  let text = schedule.message;
+  let report: string | null = null;
+  if (ai) {
+    // Visible in the panel if the report never finishes.
+    await db
+      .from("whatsapp_schedules")
+      .update({ last_sent_at: now, last_status: "generating", last_error: null })
+      .eq("id", schedule.id);
+    try {
+      const { generateScheduleReport } = await import("./whatsapp-report.server");
+      report = await generateScheduleReport(schedule.user_id, schedule.message);
+      text = report;
+    } catch (error) {
+      console.error("whatsapp report failed", error);
+      failure = error instanceof Error ? error.message : "A IA não conseguiu montar a mensagem.";
     }
-    viaTemplate = !!schedule.template_name && templateStatus === "APPROVED";
-    const result = await gateway("/messages", "POST", {
-      messaging_product: "whatsapp",
-      to: schedule.phone,
-      ...(viaTemplate
-        ? { type: "template", template: { name: schedule.template_name, language: { code: TEMPLATE_LANGUAGE } } }
-        : { type: "text", text: { body: formatAutomaticMessage(schedule.message) } }),
-    });
-    if (result.ok) {
-      const id = record(list(record(result.json)["messages"])[0])["id"];
-      if (typeof id === "string") providerId = id;
-      else failure = "O WhatsApp não confirmou o envio.";
-    } else {
-      failure = `Envio recusado (${result.status}): ${result.text.slice(0, 600)}`;
-      const code = record(record(result.json)["error"])["code"];
-      shown = failureText(code, `O WhatsApp recusou o envio (erro ${typeof code === "number" ? code : result.status}).`);
-    }
-  } catch (error) {
-    failure = error instanceof Error ? error.message : "Falha ao enviar.";
   }
+  if (!failure)
+    try {
+      let templateStatus = schedule.template_status;
+      if (
+        schedule.template_name &&
+        templateStatus !== "APPROVED" &&
+        templateStatus !== "REJECTED"
+      ) {
+        const fresh = await readTemplateStatus(schedule.template_name);
+        if (fresh && fresh !== templateStatus) {
+          templateStatus = fresh;
+          await db
+            .from("whatsapp_schedules")
+            .update({ template_status: fresh })
+            .eq("id", schedule.id);
+        }
+      }
+      viaTemplate =
+        !!schedule.template_name &&
+        templateStatus === "APPROVED" &&
+        !(ai && (await repliedRecently(db, schedule.phone)));
+      const result = await gateway("/messages", "POST", {
+        messaging_product: "whatsapp",
+        to: schedule.phone,
+        ...(viaTemplate
+          ? {
+              type: "template",
+              template: {
+                name: schedule.template_name,
+                language: { code: TEMPLATE_LANGUAGE },
+                ...(ai
+                  ? {
+                      components: [
+                        {
+                          type: "body",
+                          parameters: [{ type: "text", text: singleLineText(text) }],
+                        },
+                      ],
+                    }
+                  : {}),
+              },
+            }
+          : { type: "text", text: { body: formatAutomaticMessage(text) } }),
+      });
+      if (result.ok) {
+        const id = record(list(record(result.json)["messages"])[0])["id"];
+        if (typeof id === "string") providerId = id;
+        else failure = "O WhatsApp não confirmou o envio.";
+      } else {
+        failure = `Envio recusado (${result.status}): ${result.text.slice(0, 600)}`;
+        const code = record(record(result.json)["error"])["code"];
+        shown = failureText(
+          code,
+          `O WhatsApp recusou o envio (erro ${typeof code === "number" ? code : result.status}).`,
+        );
+      }
+    } catch (error) {
+      failure = error instanceof Error ? error.message : "Falha ao enviar.";
+    }
   const status = failure ? "failed" : "accepted";
   const { error: logError } = await db.from("whatsapp_messages").insert({
     schedule_id: schedule.id,
@@ -150,7 +259,12 @@ export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
   if (logError) console.error("whatsapp_messages insert failed", logError);
   const { error: updateError } = await db
     .from("whatsapp_schedules")
-    .update({ last_sent_at: now, last_status: status, last_error: shown ?? failure })
+    .update({
+      last_sent_at: now,
+      last_status: status,
+      last_error: shown ?? failure,
+      ...(report ? { last_report: report } : {}),
+    })
     .eq("id", schedule.id);
   if (updateError) console.error("whatsapp_schedules update failed", updateError);
   // A delivery status can arrive before the message id is saved: apply any that were waiting.
@@ -197,7 +311,13 @@ export async function runDueSchedules(db: Db, now = new Date()) {
 
 // ---- Webhook inbox
 
-const STATUS_RANK: Record<string, number> = { accepted: 0, sent: 1, failed: 2, delivered: 3, read: 4 };
+const STATUS_RANK: Record<string, number> = {
+  accepted: 0,
+  sent: 1,
+  failed: 2,
+  delivered: 3,
+  read: 4,
+};
 const UNMATCHED_GIVE_UP_MS = 48 * 3_600_000;
 
 function failureText(code: unknown, detail: unknown) {
@@ -220,7 +340,10 @@ async function applyStatus(db: Db, raw: unknown): Promise<boolean> {
   if (error) throw new Error(error.message);
   if (!message) return false;
   const seconds = Number(status["timestamp"]);
-  const at = Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000).toISOString() : new Date().toISOString();
+  const at =
+    Number.isFinite(seconds) && seconds > 0
+      ? new Date(seconds * 1000).toISOString()
+      : new Date().toISOString();
   const errors = list(status["errors"]);
   const update: Database["public"]["Tables"]["whatsapp_messages"]["Update"] = {};
   if (state === "sent" && !message.sent_at) update.sent_at = at;
@@ -231,7 +354,10 @@ async function applyStatus(db: Db, raw: unknown): Promise<boolean> {
   const advances = (STATUS_RANK[state] ?? 0) > (STATUS_RANK[message.status] ?? 0);
   if (advances) update.status = state;
   if (Object.keys(update).length) {
-    const { error: updateError } = await db.from("whatsapp_messages").update(update).eq("id", message.id);
+    const { error: updateError } = await db
+      .from("whatsapp_messages")
+      .update(update)
+      .eq("id", message.id);
     if (updateError) throw new Error(updateError.message);
   }
   if (advances) {
@@ -263,14 +389,20 @@ export async function processEvent(db: Db, event: EventRow): Promise<"done" | "d
   if (event.processed_at) return "done";
   const attempt = { attempts: event.attempts + 1, last_attempt_at: new Date().toISOString() };
   try {
-    const value = record(record(list(record(list(record(event.payload)["entry"])[0])["changes"])[0])["value"]);
+    const value = record(
+      record(list(record(list(record(event.payload)["entry"])[0])["changes"])[0])["value"],
+    );
     let note: string | null = null;
     if (event.event === "whatsapp.status") {
       let matched = true;
-      for (const status of list(value["statuses"])) matched = (await applyStatus(db, status)) && matched;
+      for (const status of list(value["statuses"]))
+        matched = (await applyStatus(db, status)) && matched;
       if (!matched) {
         if (Date.now() - new Date(event.received_at).getTime() < UNMATCHED_GIVE_UP_MS) {
-          await db.from("whatsapp_webhook_events").update({ ...attempt, processing_error: null }).eq("id", event.id);
+          await db
+            .from("whatsapp_webhook_events")
+            .update({ ...attempt, processing_error: null })
+            .eq("id", event.id);
           return "deferred";
         }
         note = "Sem envio correspondente neste sistema.";
@@ -279,7 +411,10 @@ export async function processEvent(db: Db, event: EventRow): Promise<"done" | "d
       const name = value["message_template_name"];
       const state = value["event"];
       if (typeof name === "string" && typeof state === "string") {
-        const { error } = await db.from("whatsapp_schedules").update({ template_status: state }).eq("template_name", name);
+        const { error } = await db
+          .from("whatsapp_schedules")
+          .update({ template_status: state })
+          .eq("template_name", name);
         if (error) throw new Error(error.message);
       }
     }
@@ -291,7 +426,10 @@ export async function processEvent(db: Db, event: EventRow): Promise<"done" | "d
     return "done";
   } catch (error) {
     const message = error instanceof Error ? error.message : "Falha ao processar.";
-    await db.from("whatsapp_webhook_events").update({ ...attempt, processing_error: message }).eq("id", event.id);
+    await db
+      .from("whatsapp_webhook_events")
+      .update({ ...attempt, processing_error: message })
+      .eq("id", event.id);
     throw error;
   }
 }
@@ -317,16 +455,29 @@ export async function processPendingEvents(db: Db, limit: number) {
   }
 }
 
-export async function receiveWebhook(db: Db, deliveryId: string, eventName: string, payload: unknown) {
+export async function receiveWebhook(
+  db: Db,
+  deliveryId: string,
+  eventName: string,
+  payload: unknown,
+) {
   const { data: inserted, error } = await db
     .from("whatsapp_webhook_events")
-    .insert({ delivery_id: deliveryId, event: eventName, payload: (payload ?? {}) as NonNullable<Json> })
+    .insert({
+      delivery_id: deliveryId,
+      event: eventName,
+      payload: (payload ?? {}) as NonNullable<Json>,
+    })
     .select("*")
     .single();
   let event = inserted;
   if (error) {
     if (error.code !== "23505") throw new Error(error.message);
-    const existing = await db.from("whatsapp_webhook_events").select("*").eq("delivery_id", deliveryId).single();
+    const existing = await db
+      .from("whatsapp_webhook_events")
+      .select("*")
+      .eq("delivery_id", deliveryId)
+      .single();
     if (existing.error) throw new Error(existing.error.message);
     event = existing.data;
   }
@@ -339,6 +490,7 @@ export async function receiveWebhook(db: Db, deliveryId: string, eventName: stri
 function toDto(row: ScheduleRow) {
   return {
     id: row.id,
+    mode: (row.mode === "ai" ? "ai" : "fixed") as ScheduleMode,
     name: row.name,
     ddd: row.ddd,
     number: row.number,
@@ -355,6 +507,7 @@ function toDto(row: ScheduleRow) {
     lastSentAt: row.last_sent_at,
     lastStatus: row.last_status,
     lastError: row.last_error,
+    lastReport: row.last_report,
   };
 }
 export type WhatsappScheduleDto = ReturnType<typeof toDto>;
@@ -380,10 +533,14 @@ async function ownSchedule(identity: ChatIdentity, id: string) {
   return data;
 }
 
-export async function saveSchedule(identity: ChatIdentity, input: ScheduleInput & { id?: string | undefined }) {
+export async function saveSchedule(
+  identity: ChatIdentity,
+  input: ScheduleInput & { id?: string | undefined },
+) {
   const now = new Date();
   const window = operatingWindow(input.windowStart, input.windowEnd);
   const fields = {
+    mode: input.mode,
     name: input.name,
     ddd: input.ddd,
     number: input.number,
@@ -409,9 +566,10 @@ export async function saveSchedule(identity: ChatIdentity, input: ScheduleInput 
   if (input.id) {
     const current = await ownSchedule(identity, input.id);
     let template = { name: current.template_name, status: current.template_status };
-    if (current.message !== input.message || !current.template_name) {
+    const sameText = input.mode === "ai" || current.message === input.message;
+    if (current.mode !== input.mode || !sameText || !current.template_name) {
       await deleteTemplate(current.template_name);
-      template = await createTemplate(input.message);
+      template = await createTemplate(input.message, input.mode);
     }
     const { error } = await identity.supabase
       .from("whatsapp_schedules")
@@ -421,10 +579,15 @@ export async function saveSchedule(identity: ChatIdentity, input: ScheduleInput 
     if (error) throw new Error("Não foi possível salvar o número.");
     return { id: input.id };
   }
-  const template = await createTemplate(input.message);
+  const template = await createTemplate(input.message, input.mode);
   const { data, error } = await identity.supabase
     .from("whatsapp_schedules")
-    .insert({ ...fields, user_id: identity.userId, template_name: template.name, template_status: template.status })
+    .insert({
+      ...fields,
+      user_id: identity.userId,
+      template_name: template.name,
+      template_status: template.status,
+    })
     .select("id")
     .single();
   if (error || !data) throw new Error("Não foi possível salvar o número.");

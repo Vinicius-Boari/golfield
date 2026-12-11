@@ -44,6 +44,53 @@ export function formatAutomaticMessage(message: string) {
   return body.startsWith(`${prefix}\n`) ? body : `${prefix}\n${body}`;
 }
 
+export const SCHEDULE_MODES = ["fixed", "ai"] as const;
+export type ScheduleMode = (typeof SCHEDULE_MODES)[number];
+/** Each AI message spends the connected ChatGPT plan, so it cannot repeat faster than this. */
+export const AI_MIN_INTERVAL_MS = 15 * 60_000;
+
+export const BRAZIL_MONTHS = [
+  "JANEIRO",
+  "FEVEREIRO",
+  "MARÇO",
+  "ABRIL",
+  "MAIO",
+  "JUNHO",
+  "JULHO",
+  "AGOSTO",
+  "SETEMBRO",
+  "OUTUBRO",
+  "NOVEMBRO",
+  "DEZEMBRO",
+];
+
+function plain(text: string) {
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase();
+}
+
+export function brazilMonth(now: Date) {
+  return new Date(now.getTime() + BRAZIL_OFFSET_MS).getUTCMonth();
+}
+
+/** The tab the AI reads: the one named after the current month in Brazil (the newest when repeated). */
+export function currentMonthSheet(titles: readonly string[], now: Date) {
+  const month = plain(BRAZIL_MONTHS[brazilMonth(now)] ?? "");
+  return titles.filter((title) => plain(title).includes(month)).at(-1) ?? null;
+}
+
+/** WhatsApp only accepts a single line, without tabs or long gaps, inside an approved message. */
+export function singleLineText(text: string, max = 900) {
+  const line = text
+    .split(/\r?\n/)
+    .map((part) => part.replace(/\s+/g, " ").trim())
+    .filter(Boolean)
+    .join(" | ");
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
+}
+
 /** 0 = domingo … 6 = sábado. */
 export const ALL_WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 /** Shown Monday first. */
@@ -147,26 +194,46 @@ export function nextRunAfter(
 
 export const scheduleSchema = z
   .object({
+    mode: z.enum(SCHEDULE_MODES).default("fixed"),
     name: z.string().trim().min(1, "Informe o nome.").max(100),
     ddd: z.string().regex(/^[1-9]\d$/, "O DDD deve ter 2 números."),
     number: z.string().regex(/^\d{8,9}$/, "O número deve ter 8 ou 9 dígitos, sem DDD."),
     message: z.string().trim().min(1, "Escreva a mensagem.").max(1000),
     startAt: z.string().datetime({ message: "Informe a data e o horário do primeiro envio." }),
-    intervalValue: z.number().int("Use um número inteiro.").min(1, "O intervalo deve ser maior que zero.").max(100_000),
+    intervalValue: z
+      .number()
+      .int("Use um número inteiro.")
+      .min(1, "O intervalo deve ser maior que zero.")
+      .max(100_000),
     intervalUnit: z.enum(INTERVAL_UNITS),
     weekdays: z
       .array(z.number().int().min(0).max(6))
       .min(1, "Escolha pelo menos um dia da semana.")
       .max(7)
       .transform((days) => [...new Set(days)].sort()),
-    windowStart: z.string().regex(TIME_OF_DAY_RE, "Informe o horário de início.").nullable().optional(),
-    windowEnd: z.string().regex(TIME_OF_DAY_RE, "Informe o horário de término.").nullable().optional(),
+    windowStart: z
+      .string()
+      .regex(TIME_OF_DAY_RE, "Informe o horário de início.")
+      .nullable()
+      .optional(),
+    windowEnd: z
+      .string()
+      .regex(TIME_OF_DAY_RE, "Informe o horário de término.")
+      .nullable()
+      .optional(),
     active: z.boolean(),
   })
   .refine((v) => intervalMs(v.intervalValue, v.intervalUnit) >= MIN_INTERVAL_MS, {
     message: "O menor intervalo possível é de 60 segundos (1 minuto).",
     path: ["intervalValue"],
   })
+  .refine(
+    (v) => v.mode !== "ai" || intervalMs(v.intervalValue, v.intervalUnit) >= AI_MIN_INTERVAL_MS,
+    {
+      message: "Com a IA, o menor intervalo possível é de 15 minutos.",
+      path: ["intervalValue"],
+    },
+  )
   .superRefine((v, ctx) => {
     const hasStart = !!v.windowStart;
     const hasEnd = !!v.windowEnd;

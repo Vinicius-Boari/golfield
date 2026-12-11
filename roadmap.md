@@ -48,3 +48,6 @@
 - [x] Botão WhatsApp abaixo da GolField IA com cadastro de número (+55 fixo, DDD, número), nome, mensagem fixa, primeiro envio e repetição em segundos, minutos, horas ou dias.
 - [x] Conectar o WhatsApp Business da empresa — conexão concluída e número conferido.
 - [ ] Confirmar um envio real no horário programado — depende da publicação e de um número cadastrado pela usuária.
+
+- [x] Opção "Contexto para a IA" nas mensagens de WhatsApp: a cada envio a IA lê o mês atual e escreve a mensagem — relatório real gerado em 6 s com os pedidos de dezembro; tela conferida com login real; 14 testes passaram.
+- [ ] Confirmar um relatório da IA chegando no WhatsApp — depende de a usuária cadastrar um número e do WhatsApp aprovar o texto-base.

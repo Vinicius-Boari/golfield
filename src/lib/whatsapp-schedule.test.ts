@@ -2,10 +2,12 @@ import { describe, it as test } from "node:test";
 import assert from "node:assert/strict";
 import {
   buildPhone,
+  currentMonthSheet,
   formatAutomaticMessage,
   formatPhone,
   nextRunAfter,
   scheduleSchema,
+  singleLineText,
 } from "./whatsapp-schedule";
 
 const base = {
@@ -122,6 +124,25 @@ describe("Mensagens programadas de WhatsApp", () => {
       ).toISOString(),
       "2026-12-10T11:00:00.000Z",
     );
+  });
+  test("aceita mensagem fixa ou contexto para a IA, com mínimo de 15 minutos para a IA", () => {
+    assert.equal(scheduleSchema.parse(base).mode, "fixed");
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai" }).success, true);
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", intervalValue: 15, intervalUnit: "minutes" }).success, true);
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", intervalValue: 5, intervalUnit: "minutes" }).success, false);
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "fixed", intervalValue: 5, intervalUnit: "minutes" }).success, true);
+  });
+  test("a IA consulta a aba do mês atual pelo horário do Brasil", () => {
+    const tabs = ["PEDIDOS ANTIGOS", "MARÇO", "NOVEMBRO", "DEZEMBRO"];
+    assert.equal(currentMonthSheet(tabs, new Date("2026-12-11T12:00:00Z")), "DEZEMBRO");
+    assert.equal(currentMonthSheet(tabs, new Date("2027-03-10T12:00:00Z")), "MARÇO");
+    // 01/12 às 01:00 UTC ainda é 30/11 no Brasil.
+    assert.equal(currentMonthSheet(tabs, new Date("2026-12-01T01:00:00Z")), "NOVEMBRO");
+    assert.equal(currentMonthSheet(tabs, new Date("2027-01-10T12:00:00Z")), null);
+  });
+  test("o relatório vira uma linha só quando o WhatsApp exige texto aprovado", () => {
+    assert.equal(singleLineText("*Resumo*\n\nTotal: 42\n  Entregues:\t25 "), "*Resumo* | Total: 42 | Entregues: 25");
+    assert.equal(singleLineText("a".repeat(1000)).length, 900);
   });
   test("valida horário de funcionamento (início antes do término)", () => {
     assert.equal(scheduleSchema.safeParse({ ...base, windowStart: "08:00", windowEnd: "18:00" }).success, true);
