@@ -51,3 +51,5 @@
 
 - [x] Opção "Contexto para a IA" nas mensagens de WhatsApp: a cada envio a IA lê o mês atual e escreve a mensagem — relatório real gerado em 6 s com os pedidos de dezembro; tela conferida com login real; 14 testes passaram.
 - [ ] Confirmar um relatório da IA chegando no WhatsApp — depende de a usuária cadastrar um número e do WhatsApp aprovar o texto-base.
+
+- [x] Permitir escolher e salvar os meses de cada relatório automático; seleção obrigatória validada e cadastro conferido com meses reais, sem envio de WhatsApp.

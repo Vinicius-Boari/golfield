@@ -127,10 +127,15 @@ describe("Mensagens programadas de WhatsApp", () => {
   });
   test("aceita mensagem fixa ou contexto para a IA, com mínimo de 15 minutos para a IA", () => {
     assert.equal(scheduleSchema.parse(base).mode, "fixed");
-    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai" }).success, true);
-    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", intervalValue: 15, intervalUnit: "minutes" }).success, true);
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", selectedSheets: ["DEZEMBRO"] }).success, true);
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", selectedSheets: ["DEZEMBRO"], intervalValue: 15, intervalUnit: "minutes" }).success, true);
     assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", intervalValue: 5, intervalUnit: "minutes" }).success, false);
     assert.equal(scheduleSchema.safeParse({ ...base, mode: "fixed", intervalValue: 5, intervalUnit: "minutes" }).success, true);
+  });
+  test("cada relatório da IA exige meses escolhidos, sem afetar mensagens fixas", () => {
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", selectedSheets: [] }).success, false);
+    assert.deepEqual(scheduleSchema.parse({ ...base, mode: "ai", selectedSheets: ["NOVEMBRO", "DEZEMBRO", "NOVEMBRO"] }).selectedSheets, ["NOVEMBRO", "DEZEMBRO"]);
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "fixed", selectedSheets: [] }).success, true);
   });
   test("a IA consulta a aba do mês atual pelo horário do Brasil", () => {
     const tabs = ["PEDIDOS ANTIGOS", "MARÇO", "NOVEMBRO", "DEZEMBRO"];

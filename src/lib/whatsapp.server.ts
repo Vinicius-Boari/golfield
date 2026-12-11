@@ -181,7 +181,7 @@ export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
       .eq("id", schedule.id);
     try {
       const { generateScheduleReport } = await import("./whatsapp-report.server");
-      report = await generateScheduleReport(schedule.user_id, schedule.message);
+      report = await generateScheduleReport(schedule.user_id, schedule.message, schedule.selected_sheets);
       text = report;
     } catch (error) {
       console.error("whatsapp report failed", error);
@@ -495,6 +495,7 @@ function toDto(row: ScheduleRow) {
     ddd: row.ddd,
     number: row.number,
     message: row.message,
+    selectedSheets: row.selected_sheets,
     startAt: row.start_at,
     intervalValue: row.interval_value,
     intervalUnit: row.interval_unit as IntervalUnit,
@@ -538,6 +539,11 @@ export async function saveSchedule(
   input: ScheduleInput & { id?: string | undefined },
 ) {
   const now = new Date();
+  if (input.mode === "ai") {
+    const { fetchSheets } = await import("./sheets.server");
+    const { reportSheetScope } = await import("./whatsapp-report-scope");
+    reportSheetScope(input.selectedSheets, (await fetchSheets()).sheets.map((sheet) => sheet.title));
+  }
   const window = operatingWindow(input.windowStart, input.windowEnd);
   const fields = {
     mode: input.mode,
@@ -546,6 +552,7 @@ export async function saveSchedule(
     number: input.number,
     phone: buildPhone(input.ddd, input.number),
     message: input.message,
+    selected_sheets: input.mode === "ai" ? input.selectedSheets : [],
     start_at: input.startAt,
     interval_value: input.intervalValue,
     interval_unit: input.intervalUnit,

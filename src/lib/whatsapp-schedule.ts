@@ -195,6 +195,8 @@ export function nextRunAfter(
 export const scheduleSchema = z
   .object({
     mode: z.enum(SCHEDULE_MODES).default("fixed"),
+    selectedSheets: z.array(z.string().min(1).max(200)).max(24).default([])
+      .transform((titles) => [...new Set(titles)]),
     name: z.string().trim().min(1, "Informe o nome.").max(100),
     ddd: z.string().regex(/^[1-9]\d$/, "O DDD deve ter 2 números."),
     number: z.string().regex(/^\d{8,9}$/, "O número deve ter 8 ou 9 dígitos, sem DDD."),
@@ -235,6 +237,9 @@ export const scheduleSchema = z
     },
   )
   .superRefine((v, ctx) => {
+    if (v.mode === "ai" && !v.selectedSheets.length) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Escolha pelo menos um mês para o relatório da IA.", path: ["selectedSheets"] });
+    }
     const hasStart = !!v.windowStart;
     const hasEnd = !!v.windowEnd;
     if (hasStart !== hasEnd) {

@@ -409,6 +409,7 @@ export type Database = {
           next_run_at: string
           number: string
           phone: string
+          selected_sheets: string[]
           start_at: string
           template_name: string | null
           template_status: string | null
@@ -436,6 +437,7 @@ export type Database = {
           next_run_at: string
           number: string
           phone: string
+          selected_sheets?: string[]
           start_at: string
           template_name?: string | null
           template_status?: string | null
@@ -462,6 +464,7 @@ export type Database = {
           next_run_at?: string
           number?: string
           phone?: string
+          selected_sheets?: string[]
           start_at?: string
           template_name?: string | null
           template_status?: string | null

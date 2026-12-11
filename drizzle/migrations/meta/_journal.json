@@ -64,6 +64,13 @@
       "when": 1796989283962,
       "tag": "0008_whatsapp_schedule_ai_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796990140867,
+      "tag": "0009_whatsapp_report_selected_sheets",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,13 @@ import { scheduleSchema } from "./whatsapp-schedule";
 
 const idSchema = z.object({ id: z.string().uuid() });
 
+export const listWhatsappReportSheets = createServerFn({ method: "GET" })
+  .middleware([requireDashboardAuth])
+  .handler(async () => {
+    const { fetchSheets } = await import("./sheets.server");
+    return fetchSheets();
+  });
+
 export const listWhatsappSchedules = createServerFn({ method: "GET" })
   .middleware([requireDashboardAuth])
   .handler(async ({ context }) => {
