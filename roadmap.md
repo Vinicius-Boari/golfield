@@ -1,5 +1,8 @@
 # Chat de IA no GolField
 
+- [x] Corrigir a retenção dos relatórios automáticos usando o contexto da requisição Nitro; 22 testes passaram, incluindo conclusão após a resposta e bloqueio antes de iniciar quando não há retenção. Chamada local autorizada retorna 503 em 0,09 s sem iniciar trabalho; chamada sem autorização retorna 401.
+- [ ] Conferir a correção no agendamento publicado — aguarda publicação pela usuária; o registro antigo das 13h não foi reenviado.
+
 - [x] Trocar VOLUME e ENTREGUE somente na tabela de Dezembro do painel; ordem e valores conferidos com login real, quatro testes passaram, nenhuma alteração na planilha original.
 
 - [x] Corrigir o cabeçalho para permanecer abaixo da barra do painel ao rolar a página, mantendo a rolagem superior fixa e sincronizada — conferido com login real, alinhamento das colunas, rolagem nos dois sentidos e ordenação no cabeçalho.
@@ -49,9 +52,9 @@
 
 - [x] Botão WhatsApp abaixo da GolField IA com cadastro de número (+55 fixo, DDD, número), nome, mensagem fixa, primeiro envio e repetição em segundos, minutos, horas ou dias.
 - [x] Conectar o WhatsApp Business da empresa — conexão concluída e número conferido.
-- [ ] Confirmar um envio real no horário programado — depende da publicação e de um número cadastrado pela usuária.
+- [ ] Confirmar um envio real no horário programado — aguarda publicação da correção e conferência da entrega no número já cadastrado.
 
 - [x] Opção "Contexto para a IA" nas mensagens de WhatsApp: a cada envio a IA lê o mês atual e escreve a mensagem — relatório real gerado em 6 s com os pedidos de dezembro; tela conferida com login real; 14 testes passaram.
-- [ ] Confirmar um relatório da IA chegando no WhatsApp — depende de a usuária cadastrar um número e do WhatsApp aprovar o texto-base.
+- [ ] Confirmar um relatório da IA chegando no WhatsApp — aguarda publicação da correção e aprovação do texto-base pelo WhatsApp ou conversa nas últimas 24 horas.
 
 - [x] Permitir escolher e salvar os meses de cada relatório automático; seleção obrigatória validada e cadastro conferido com meses reais, sem envio de WhatsApp.
