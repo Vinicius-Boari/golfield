@@ -1,5 +1,7 @@
 # Chat de IA no GolField
 
+- [x] Trocar VOLUME e ENTREGUE somente na tabela de Dezembro do painel; ordem e valores conferidos com login real, quatro testes passaram, nenhuma alteração na planilha original.
+
 - [x] Corrigir o cabeçalho para permanecer abaixo da barra do painel ao rolar a página, mantendo a rolagem superior fixa e sincronizada — conferido com login real, alinhamento das colunas, rolagem nos dois sentidos e ordenação no cabeçalho.
 
 - [x] Restaurar todas as colunas e a ordem original de dezembro e dos meses anteriores; usar a ordem de 16 colunas somente na criação dos próximos meses — dezembro, novembro e maio conferidos no painel, 49 testes passaram, nenhum pedido alterado.

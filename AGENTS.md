@@ -6,7 +6,7 @@
 
 - Keep spreadsheet gateway operations in `sheets.server.ts` and expose RPC wrappers in `sheets.functions.ts`; server-to-server callers must not invoke RPC stubs.
 - New month tabs use the validated shared `sheet-month.ts` definition and one atomic Sheets batch for creation plus headers; verify the dashboard session before creating a tab to prevent unauthorized or partially initialized sheets.
-- Display existing sheets with all columns in physical order; apply the canonical column list only when creating new months, so legacy fields remain accessible.
+- Keep existing columns in source order except December's table-only VOLUME/ENTREGUE swap; writes retain source order, and canonical order applies only to new months.
 - Chat conversations use route-derived thread IDs and owner-scoped Cloud tables; persist complete UI message parts and send every saved turn to the model.
 - AI spreadsheet access requires the server-verified dashboard session; proposed writes are stored and committed only after human confirmation with conflict checks.
 - Use the AI Gateway SDK Responses stream and AI Elements for chat; keep model calls and credentials inside server handlers.

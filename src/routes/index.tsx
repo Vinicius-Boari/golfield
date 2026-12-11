@@ -67,6 +67,7 @@ import {
   createSheetMonth,
 } from "@/lib/sheets.functions";
 import { MONTH_HEADERS, monthSchema } from "@/lib/sheet-month";
+import { dashboardColumnOrder } from "@/lib/dashboard-column-order";
 import { removeDashboardTab, restoreDashboardTab, visibleTabTitles } from "@/lib/dashboard-tabs";
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
@@ -940,7 +941,7 @@ function DashboardContent({
 
   const validRows = useMemo(() => validOrderRows(headers, rows), [headers, rows]);
   const pedidoColumns = useMemo(() => orderColumns(headers), [headers]);
-  const tableHeaders = headers;
+  const tableHeaders = useMemo(() => dashboardColumnOrder(sheetTitle, headers), [sheetTitle, headers]);
   const view = useMemo(
     () =>
       dashboardViewSchema.parse({
