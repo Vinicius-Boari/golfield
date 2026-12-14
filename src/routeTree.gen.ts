@@ -17,6 +17,7 @@ import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
 import { Route as ApiPublicWhatsappTickRouteImport } from './routes/api/public/whatsapp/tick'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
+import { Route as ApiPublicWhatsappZapiKeyRouteImport } from './routes/api/public/whatsapp/zapi/$key'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,6 +60,12 @@ const ApiPublicWhatsappWebhookRoute =
     path: '/api/public/whatsapp/webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWhatsappZapiKeyRoute =
+  ApiPublicWhatsappZapiKeyRouteImport.update({
+    id: '/api/public/whatsapp/zapi/$key',
+    path: '/api/public/whatsapp/zapi/$key',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -69,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/chat/': typeof ChatIndexRoute
   '/api/public/whatsapp/tick': typeof ApiPublicWhatsappTickRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
+  '/api/public/whatsapp/zapi/$key': typeof ApiPublicWhatsappZapiKeyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +86,7 @@ export interface FileRoutesByTo {
   '/chat': typeof ChatIndexRoute
   '/api/public/whatsapp/tick': typeof ApiPublicWhatsappTickRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
+  '/api/public/whatsapp/zapi/$key': typeof ApiPublicWhatsappZapiKeyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +98,7 @@ export interface FileRoutesById {
   '/chat/': typeof ChatIndexRoute
   '/api/public/whatsapp/tick': typeof ApiPublicWhatsappTickRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
+  '/api/public/whatsapp/zapi/$key': typeof ApiPublicWhatsappZapiKeyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +111,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/api/public/whatsapp/tick'
     | '/api/public/whatsapp/webhook'
+    | '/api/public/whatsapp/zapi/$key'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -110,6 +121,7 @@ export interface FileRouteTypes {
     | '/chat'
     | '/api/public/whatsapp/tick'
     | '/api/public/whatsapp/webhook'
+    | '/api/public/whatsapp/zapi/$key'
   id:
     | '__root__'
     | '/'
@@ -120,6 +132,7 @@ export interface FileRouteTypes {
     | '/chat/'
     | '/api/public/whatsapp/tick'
     | '/api/public/whatsapp/webhook'
+    | '/api/public/whatsapp/zapi/$key'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -129,6 +142,7 @@ export interface RootRouteChildren {
   ApiChatRoute: typeof ApiChatRoute
   ApiPublicWhatsappTickRoute: typeof ApiPublicWhatsappTickRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
+  ApiPublicWhatsappZapiKeyRoute: typeof ApiPublicWhatsappZapiKeyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -189,6 +203,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWhatsappWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/whatsapp/zapi/$key': {
+      id: '/api/public/whatsapp/zapi/$key'
+      path: '/api/public/whatsapp/zapi/$key'
+      fullPath: '/api/public/whatsapp/zapi/$key'
+      preLoaderRoute: typeof ApiPublicWhatsappZapiKeyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -213,6 +234,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiChatRoute: ApiChatRoute,
   ApiPublicWhatsappTickRoute: ApiPublicWhatsappTickRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
+  ApiPublicWhatsappZapiKeyRoute: ApiPublicWhatsappZapiKeyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

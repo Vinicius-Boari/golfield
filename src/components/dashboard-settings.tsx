@@ -21,6 +21,7 @@ import {
   startChatgptLogin,
 } from "@/lib/chatgpt.functions";
 import { WhatsappSchedules } from "@/components/whatsapp-schedules";
+import { WhatsappDevice } from "@/components/whatsapp-device";
 
 export const chatgptStatusKey = ["chatgpt-status"] as const;
 
@@ -42,8 +43,9 @@ export function DashboardSettings() {
         <section aria-labelledby="whatsapp-settings-title" className="space-y-3 border-t pt-5">
           <div>
             <h2 id="whatsapp-settings-title" className="font-semibold">Mensagens de WhatsApp</h2>
-            <p className="text-xs text-muted-foreground">Números cadastrados e envios automáticos</p>
+            <p className="text-xs text-muted-foreground">Dispositivo conectado, números cadastrados e envios automáticos</p>
           </div>
+          {open && <WhatsappDevice />}
           <WhatsappSchedules />
         </section>
         {open && <ChatgptConnection />}

@@ -1,9 +1,13 @@
 # Chat de IA no GolField
 
+- [x] Trocar o envio automático de WhatsApp para o dispositivo conectado por QR Code (Z-API): seção Conectar dispositivo, envio pendente com reenvio ao reconectar, estado "a confirmar" e avisos de entrega.
+- [ ] Cadastrar a instância da Z-API nos segredos do projeto (ZAPI_INSTANCE_ID, ZAPI_INSTANCE_TOKEN, ZAPI_CLIENT_TOKEN) — depende da usuária.
+- [ ] Ler o QR Code e confirmar um envio real pelo dispositivo conectado — depende da instância cadastrada e da publicação.
+
 - [x] Conferir o aviso de moeda do WhatsApp em português e o acesso seguro à configuração da Meta no cadastro real; 27 testes passaram, nenhum envio realizado.
 - [x] Orientar como configurar a moeda da conta WhatsApp Business usando o endereço fornecido pela Meta.
 - [x] Esclarecer que a assinatura ChatGPT gera o relatório e a Meta cobra separadamente mensagens elegíveis; o erro confirmado é de moeda, não de falta de saldo.
-- [ ] Confirmar entrega de relatório após configurar a moeda — depende da administradora da conta na Meta.
+- [x] Moeda da Meta deixou de ser necessária: o envio automático passou a usar o dispositivo conectado.
 
 - [x] Corrigir a retenção dos relatórios automáticos usando o contexto da requisição Nitro; 22 testes passaram, incluindo conclusão após a resposta e bloqueio antes de iniciar quando não há retenção. Chamada local autorizada retorna 503 em 0,09 s sem iniciar trabalho; chamada sem autorização retorna 401.
 - [ ] Conferir a correção no agendamento publicado — aguarda publicação pela usuária; o registro antigo das 13h não foi reenviado.

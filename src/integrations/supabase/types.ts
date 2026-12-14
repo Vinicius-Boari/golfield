@@ -342,41 +342,71 @@ export type Database = {
       }
       whatsapp_messages: {
         Row: {
+          attempts: number
+          body: string | null
           created_at: string
           delivered_at: string | null
           error: string | null
+          expires_at: string | null
           failed_at: string | null
           id: string
+          kind: string
+          locked_at: string | null
+          next_attempt_at: string | null
+          provider: string
           provider_message_id: string | null
+          provider_queue_id: string | null
           read_at: string | null
+          report: string | null
           schedule_id: string
+          scheduled_for: string | null
           sent_at: string | null
           sent_via: string
           status: string
         }
         ComputedFields: never
         Insert: {
+          attempts?: number
+          body?: string | null
           created_at?: string
           delivered_at?: string | null
           error?: string | null
+          expires_at?: string | null
           failed_at?: string | null
           id?: string
+          kind?: string
+          locked_at?: string | null
+          next_attempt_at?: string | null
+          provider?: string
           provider_message_id?: string | null
+          provider_queue_id?: string | null
           read_at?: string | null
+          report?: string | null
           schedule_id: string
+          scheduled_for?: string | null
           sent_at?: string | null
           sent_via?: string
           status?: string
         }
         Update: {
+          attempts?: number
+          body?: string | null
           created_at?: string
           delivered_at?: string | null
           error?: string | null
+          expires_at?: string | null
           failed_at?: string | null
           id?: string
+          kind?: string
+          locked_at?: string | null
+          next_attempt_at?: string | null
+          provider?: string
           provider_message_id?: string | null
+          provider_queue_id?: string | null
           read_at?: string | null
+          report?: string | null
           schedule_id?: string
+          scheduled_for?: string | null
           sent_at?: string | null
           sent_via?: string
           status?: string

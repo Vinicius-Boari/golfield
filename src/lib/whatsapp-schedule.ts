@@ -192,6 +192,19 @@ export function nextRunAfter(
   return new Date(from);
 }
 
+/**
+ * Last moment a planned send is still worth delivering: the end of that day's operating window,
+ * or the end of the day in Brazil when there is none. Later than this the day's message is not sent.
+ */
+export function occurrenceDeadline(scheduledFor: Date, window?: OperatingWindow | null) {
+  const at = scheduledFor.getTime();
+  const origin = brazilDayOrigin(brazilDayIndex(at));
+  const endOfDay = origin + DAY_MS - 1;
+  if (!window) return new Date(endOfDay);
+  const windowEnd = origin + timeOfDayMs(window.end);
+  return new Date(windowEnd >= at ? Math.min(windowEnd, endOfDay) : endOfDay);
+}
+
 export const scheduleSchema = z
   .object({
     mode: z.enum(SCHEDULE_MODES).default("fixed"),

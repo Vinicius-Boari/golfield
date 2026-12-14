@@ -1,55 +1,47 @@
-// WhatsApp Business gateway calls, scheduled sends and webhook reconciliation (server only).
+// Scheduled WhatsApp messages: one stored occurrence per planned send, delivered through the
+// linked device (Z-API). This app is the only queue: an occurrence waits here while the device
+// is disconnected and is handed to the provider at most once (server only).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { ChatIdentity } from "./chat-access.server";
 import { whatsappDeliveryError } from "./whatsapp-delivery-error";
 import {
+  MANUAL_VALID_MS,
+  OPEN_STATUSES,
+  afterSend,
+  planOccurrence,
+  samePhone,
+  zapiDeliveryIsUncertain,
+  zapiErrorText,
+  zapiMessageState,
+  zapiMoment,
+  type SendOutcome,
+} from "./whatsapp-occurrence";
+import {
   buildPhone,
   formatAutomaticMessage,
   nextRunAfter,
-  singleLineText,
+  occurrenceDeadline,
   type IntervalUnit,
   type OperatingWindow,
   type ScheduleInput,
   type ScheduleMode,
 } from "./whatsapp-schedule";
+import { eventFingerprint, zapiMissing, zapiSendText, zapiStatus } from "./zapi.server";
 
 type Db = SupabaseClient<Database>;
 type ScheduleRow = Database["public"]["Tables"]["whatsapp_schedules"]["Row"];
+type MessageRow = Database["public"]["Tables"]["whatsapp_messages"]["Row"];
+type MessageUpdate = Database["public"]["Tables"]["whatsapp_messages"]["Update"];
 type EventRow = Database["public"]["Tables"]["whatsapp_webhook_events"]["Row"];
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/whatsapp";
-const TEMPLATE_LANGUAGE = "pt_BR";
-const NOT_CONNECTED = "O WhatsApp da empresa ainda não foi conectado.";
-
-export function whatsappConnected() {
-  return !!process.env["LOVABLE_API_KEY"] && !!process.env["WHATSAPP_API_KEY"];
-}
-
-async function gateway(path: string, method: string, body?: unknown) {
-  const lovableKey = process.env["LOVABLE_API_KEY"];
-  const connectionKey = process.env["WHATSAPP_API_KEY"];
-  if (!lovableKey || !connectionKey) throw new Error(NOT_CONNECTED);
-  const response = await fetch(`${GATEWAY_URL}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${lovableKey}`,
-      "X-Connection-Api-Key": connectionKey,
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const text = await response.text();
-  let json: unknown = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    json = null;
-  }
-  if (!response.ok)
-    console.error(`WhatsApp gateway ${method} ${path} failed [${response.status}]: ${text}`);
-  return { ok: response.ok, status: response.status, text, json };
-}
+const NOT_CONFIGURED =
+  "Configuração pendente: cadastre a instância da Z-API para ativar o envio pelo dispositivo conectado.";
+const UNCONFIRMED =
+  "A confirmar: o serviço de envio não respondeu se recebeu a mensagem. Para não duplicar, ela não é reenviada sozinha.";
+const DELIVERED_STATES = ["accepted", "sent", "delivered", "read"];
+/** A send that never reported back after this long is treated as unanswered. */
+const SENDING_STALE_MS = 5 * 60_000;
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -65,216 +57,201 @@ function operatingWindow(
 ): OperatingWindow | null {
   return start && end ? { start, end } : null;
 }
-
-// ---- Templates: Meta only delivers business-initiated messages outside the 24h window through an approved template.
-
-function templateBody(message: string) {
-  return formatAutomaticMessage(
-    message
-      .replace(/\t/g, " ")
-      .replace(/ {2,}/g, " ")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim(),
-  );
-}
-
-// An AI message changes on every send, so its approved text carries the report as one variable.
-// Meta refuses a variable at the very end, hence the closing line.
-const AI_TEMPLATE_BODY = formatAutomaticMessage(
-  "{{1}}\n\nEnviado automaticamente pelo painel GolField.",
-);
-const AI_TEMPLATE_EXAMPLE =
-  "Resumo de hoje: 42 pedidos no mês, 30 liberados, 25 entregues e 5 aguardando conferência.";
-
-async function createTemplate(message: string, mode: ScheduleMode) {
-  if (!whatsappConnected()) return { name: null, status: null };
-  const suffix = Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
-  const name = `golfield_${suffix}`;
-  try {
-    const result = await gateway("/message_templates", "POST", {
-      name,
-      language: TEMPLATE_LANGUAGE,
-      category: "UTILITY",
-      components: [
-        mode === "ai"
-          ? {
-              type: "BODY",
-              text: AI_TEMPLATE_BODY,
-              example: { body_text: [[AI_TEMPLATE_EXAMPLE]] },
-            }
-          : { type: "BODY", text: templateBody(message) },
-      ],
-    });
-    if (!result.ok) return { name: null, status: "ERROR" };
-    const status = record(result.json)["status"];
-    return { name, status: typeof status === "string" ? status : "PENDING" };
-  } catch (error) {
-    console.error(error);
-    return { name: null, status: "ERROR" };
-  }
-}
-
-async function deleteTemplate(name: string | null) {
-  if (!name || !whatsappConnected()) return;
-  try {
-    await gateway(`/message_templates?name=${encodeURIComponent(name)}`, "DELETE");
-  } catch (error) {
-    console.error(error);
-  }
-}
-
-async function readTemplateStatus(name: string) {
-  const result = await gateway(
-    `/message_templates?name=${encodeURIComponent(name)}&fields=name,status`,
-    "GET",
-  );
-  if (!result.ok) return null;
-  const match = list(record(result.json)["data"])
-    .map(record)
-    .find((t) => t["name"] === name);
-  const status = match?.["status"];
-  return typeof status === "string" ? status : null;
-}
-
-// ---- Sending
-
-/** Meta lets free text through for 24 hours after the person writes to the company's number. */
-async function repliedRecently(db: Db, phone: string) {
-  const { data, error } = await db
-    .from("whatsapp_webhook_events")
-    .select("payload")
-    .eq("event", "whatsapp.message")
-    .gte("received_at", new Date(Date.now() - 23.5 * 3_600_000).toISOString())
-    .order("received_at", { ascending: false })
-    .limit(200);
-  if (error) return false;
-  // Brazilian numbers may arrive without the extra 9 after the DDD.
-  const key = (value: string) => (value.length === 13 ? value.slice(0, 4) + value.slice(5) : value);
-  return (data ?? []).some((event) =>
-    list(
-      record(record(list(record(list(record(event.payload)["entry"])[0])["changes"])[0])["value"])[
-        "messages"
-      ],
-    ).some((message) => {
-      const from = record(message)["from"];
-      return typeof from === "string" && key(from) === key(phone);
-    }),
-  );
-}
-
-export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
-  const now = new Date().toISOString();
-  let providerId: string | null = null;
-  let failure: string | null = null;
-  let viaTemplate = false;
-  // What the person reads in the panel; the full provider answer stays in the send history.
-  let shown: string | null = null;
-  const ai = schedule.mode === "ai";
-  let text = schedule.message;
-  let report: string | null = null;
-  if (ai) {
-    // Visible in the panel if the report never finishes.
-    await db
-      .from("whatsapp_schedules")
-      .update({ last_sent_at: now, last_status: "generating", last_error: null })
-      .eq("id", schedule.id);
-    try {
-      const { generateScheduleReport } = await import("./whatsapp-report.server");
-      report = await generateScheduleReport(schedule.user_id, schedule.message, schedule.selected_sheets);
-      text = report;
-    } catch (error) {
-      console.error("whatsapp report failed", error);
-      failure = error instanceof Error ? error.message : "A IA não conseguiu montar a mensagem.";
-    }
-  }
-  if (!failure)
-    try {
-      let templateStatus = schedule.template_status;
-      if (
-        schedule.template_name &&
-        templateStatus !== "APPROVED" &&
-        templateStatus !== "REJECTED"
-      ) {
-        const fresh = await readTemplateStatus(schedule.template_name);
-        if (fresh && fresh !== templateStatus) {
-          templateStatus = fresh;
-          await db
-            .from("whatsapp_schedules")
-            .update({ template_status: fresh })
-            .eq("id", schedule.id);
-        }
-      }
-      viaTemplate =
-        !!schedule.template_name &&
-        templateStatus === "APPROVED" &&
-        !(ai && (await repliedRecently(db, schedule.phone)));
-      const result = await gateway("/messages", "POST", {
-        messaging_product: "whatsapp",
-        to: schedule.phone,
-        ...(viaTemplate
-          ? {
-              type: "template",
-              template: {
-                name: schedule.template_name,
-                language: { code: TEMPLATE_LANGUAGE },
-                ...(ai
-                  ? {
-                      components: [
-                        {
-                          type: "body",
-                          parameters: [{ type: "text", text: singleLineText(text) }],
-                        },
-                      ],
-                    }
-                  : {}),
-              },
-            }
-          : { type: "text", text: { body: formatAutomaticMessage(text) } }),
-      });
-      if (result.ok) {
-        const id = record(list(record(result.json)["messages"])[0])["id"];
-        if (typeof id === "string") providerId = id;
-        else failure = "O WhatsApp não confirmou o envio.";
-      } else {
-        failure = `Envio recusado (${result.status}): ${result.text.slice(0, 600)}`;
-        const code = record(record(result.json)["error"])["code"];
-        shown = failureText(
-          code,
-          `O WhatsApp recusou o envio (erro ${typeof code === "number" ? code : result.status}).`,
-        );
-      }
-    } catch (error) {
-      failure = error instanceof Error ? error.message : "Falha ao enviar.";
-    }
-  const status = failure ? "failed" : "accepted";
-  const { error: logError } = await db.from("whatsapp_messages").insert({
-    schedule_id: schedule.id,
-    provider_message_id: providerId,
-    sent_via: viaTemplate ? "template" : "text",
-    status,
-    error: failure,
-    ...(failure ? { failed_at: now } : {}),
+function brasiliaTime(value: string | Date) {
+  return new Date(value).toLocaleTimeString("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    hour: "2-digit",
+    minute: "2-digit",
   });
-  if (logError) console.error("whatsapp_messages insert failed", logError);
-  const { error: updateError } = await db
+}
+function waitingText(row: MessageRow) {
+  const until = row.expires_at ? ` (até ${brasiliaTime(row.expires_at)})` : "";
+  return `Dispositivo desconectado. A mensagem será enviada assim que o aparelho for reconectado${until}.`;
+}
+
+// ---- Occurrences
+
+/** Shows an occurrence's state on its schedule, unless a newer occurrence already exists. */
+async function reflect(
+  db: Db,
+  row: MessageRow,
+  status: string,
+  shown: string | null,
+  report?: string | null,
+) {
+  const { data: latest } = await db
+    .from("whatsapp_messages")
+    .select("id")
+    .eq("schedule_id", row.schedule_id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (latest && latest.id !== row.id) return;
+  const { error } = await db
     .from("whatsapp_schedules")
     .update({
-      last_sent_at: now,
+      last_sent_at: new Date().toISOString(),
       last_status: status,
-      last_error: shown ?? failure,
+      last_error: shown,
       ...(report ? { last_report: report } : {}),
     })
-    .eq("id", schedule.id);
-  if (updateError) console.error("whatsapp_schedules update failed", updateError);
-  // A delivery status can arrive before the message id is saved: apply any that were waiting.
-  if (providerId) await processPendingEvents(db, 10);
-  return { ok: !failure, error: whatsappDeliveryError(shown ?? failure).message };
+    .eq("id", row.schedule_id);
+  if (error) console.error("whatsapp_schedules update failed", error);
 }
 
-export async function runDueSchedules(db: Db, now = new Date()) {
-  if (!whatsappConnected()) return { due: 0, sent: 0 };
+async function move(
+  db: Db,
+  row: MessageRow,
+  patch: MessageUpdate & { status: string },
+  shown: string | null = patch.error ?? null,
+  report?: string | null,
+): Promise<MessageRow> {
+  const { data, error } = await db
+    .from("whatsapp_messages")
+    .update(patch)
+    .eq("id", row.id)
+    .select("*")
+    .single();
+  if (error || !data) throw new Error(`Falha ao registrar o envio: ${error?.message ?? "sem linha"}`);
+  await reflect(db, data, patch.status, shown, report);
+  return data;
+}
+
+async function settle(
+  db: Db,
+  row: MessageRow,
+  outcome: SendOutcome,
+  now: Date,
+  report?: string | null,
+): Promise<MessageRow> {
+  const next = afterSend(outcome, row.attempts, now);
+  if (outcome.kind === "accepted")
+    return move(
+      db,
+      row,
+      {
+        status: "accepted",
+        provider_message_id: outcome.messageId,
+        provider_queue_id: outcome.queueId,
+        error: null,
+        next_attempt_at: null,
+      },
+      null,
+      report,
+    );
+  const at = next.nextAttemptAt?.toISOString() ?? null;
+  if (next.status === "unconfirmed")
+    return move(db, row, { status: "unconfirmed", error: outcome.detail, next_attempt_at: null }, UNCONFIRMED);
+  if (next.status === "waiting_connection")
+    return move(db, row, { status: "waiting_connection", error: waitingText(row), next_attempt_at: at });
+  if (next.status === "failed")
+    return move(db, row, {
+      status: "failed",
+      error: outcome.detail,
+      failed_at: now.toISOString(),
+      next_attempt_at: null,
+    });
+  return move(
+    db,
+    row,
+    { status: "pending", error: outcome.detail, next_attempt_at: at },
+    `${outcome.detail} Nova tentativa às ${at ? brasiliaTime(at) : "—"}.`,
+  );
+}
+
+type Session = { configured: boolean; connected: boolean };
+async function readSession(): Promise<Session> {
+  if (zapiMissing().length) return { configured: false, connected: false };
+  return { configured: true, connected: (await zapiStatus()).connected };
+}
+
+async function processOne(
+  db: Db,
+  row: MessageRow,
+  now: Date,
+  getSession: () => Promise<Session>,
+): Promise<MessageRow> {
+  const { data: schedule } = await db
+    .from("whatsapp_schedules")
+    .select("*")
+    .eq("id", row.schedule_id)
+    .maybeSingle();
+  if (!schedule) return row;
+  const expired = { status: "expired", failed_at: now.toISOString(), next_attempt_at: null };
+  const early = planOccurrence(
+    { expiresAt: row.expires_at, kind: row.kind },
+    { now, scheduleActive: schedule.active, ready: true },
+  );
+  if (early === "expire")
+    return move(db, row, {
+      ...expired,
+      error:
+        row.status === "waiting_connection"
+          ? "Não enviada: o dispositivo ficou desconectado até o fim do prazo deste envio."
+          : "Não enviada: o prazo deste envio terminou antes de a mensagem sair.",
+    });
+  if (early === "cancel")
+    return move(db, row, { ...expired, error: "Não enviada: o envio foi pausado antes de a mensagem sair." });
+  const session = await getSession();
+  if (!session.configured || !session.connected) {
+    const text = session.configured ? waitingText(row) : NOT_CONFIGURED;
+    if (row.status === "waiting_connection" && row.error === text) return row;
+    return move(db, row, {
+      status: "waiting_connection",
+      error: text,
+      next_attempt_at: now.toISOString(),
+    });
+  }
+  // Claim: only the caller that moves the row to "sending" hands it to the provider.
+  const { data: claimedRows } = await db
+    .from("whatsapp_messages")
+    .update({ status: "sending", locked_at: now.toISOString(), attempts: row.attempts + 1 })
+    .eq("id", row.id)
+    .in("status", [...OPEN_STATUSES])
+    .eq("attempts", row.attempts)
+    .select("*");
+  const claimed = claimedRows?.[0];
+  if (!claimed) return row;
+  let body = claimed.body;
+  let report = claimed.report;
+  if (!body) {
+    let text = schedule.message;
+    if (schedule.mode === "ai") {
+      await reflect(db, claimed, "generating", null);
+      try {
+        const { generateScheduleReport } = await import("./whatsapp-report.server");
+        report = await generateScheduleReport(
+          schedule.user_id,
+          schedule.message,
+          schedule.selected_sheets,
+        );
+        text = report;
+      } catch (error) {
+        console.error("whatsapp report failed", error);
+        const detail = error instanceof Error ? error.message : "A IA não conseguiu montar a mensagem.";
+        return settle(db, claimed, { kind: "rejected", detail, disconnected: false }, now);
+      }
+    }
+    body = formatAutomaticMessage(text);
+    // Stored before sending so a later try reuses the same text instead of writing a new report.
+    const { error } = await db.from("whatsapp_messages").update({ body, report }).eq("id", claimed.id);
+    if (error)
+      return settle(
+        db,
+        claimed,
+        { kind: "rejected", detail: "Não foi possível guardar a mensagem antes do envio.", disconnected: false },
+        now,
+      );
+  }
+  const outcome = await zapiSendText(schedule.phone, body);
+  const done = await settle(db, { ...claimed, body, report }, outcome, now, report);
+  // A delivery status can arrive before the message id is saved: apply any that were waiting.
+  if (outcome.kind === "accepted") await processPendingEvents(db, 10);
+  return done;
+}
+
+/** Plans one occurrence per due schedule. The unique (schedule, planned time) key makes this idempotent. */
+async function createDueOccurrences(db: Db, now: Date) {
   const { data: due, error } = await db
     .from("whatsapp_schedules")
     .select("*")
@@ -283,43 +260,113 @@ export async function runDueSchedules(db: Db, now = new Date()) {
     .order("next_run_at")
     .limit(25);
   if (error) throw new Error(`Falha ao ler agendamentos: ${error.message}`);
-  let sent = 0;
-  await Promise.allSettled(
-    (due ?? []).map(async (schedule) => {
-      const next = nextRunAfter(
-        new Date(schedule.start_at),
-        schedule.interval_value,
-        schedule.interval_unit as IntervalUnit,
-        now,
-        schedule.weekdays,
-        operatingWindow(schedule.window_start, schedule.window_end),
-      );
-      // Claim the run: only the caller that moves next_run_at forward sends the message.
-      const { data: claimed, error: claimError } = await db
-        .from("whatsapp_schedules")
-        .update({ next_run_at: next.toISOString() })
-        .eq("id", schedule.id)
-        .eq("active", true)
-        .eq("next_run_at", schedule.next_run_at)
-        .select("id");
-      if (claimError || !claimed?.length) return;
-      const result = await sendScheduleMessage(db, schedule);
-      if (result.ok) sent++;
-    }),
-  );
-  return { due: due?.length ?? 0, sent };
+  for (const schedule of due ?? []) {
+    const window = operatingWindow(schedule.window_start, schedule.window_end);
+    const { data: created, error: insertError } = await db
+      .from("whatsapp_messages")
+      .insert({
+        schedule_id: schedule.id,
+        provider: "zapi",
+        kind: "scheduled",
+        scheduled_for: schedule.next_run_at,
+        status: "pending",
+        sent_via: "text",
+        next_attempt_at: now.toISOString(),
+        expires_at: occurrenceDeadline(new Date(schedule.next_run_at), window).toISOString(),
+      })
+      .select("id")
+      .maybeSingle();
+    if (insertError && insertError.code !== "23505") {
+      console.error("whatsapp occurrence insert failed", insertError);
+      continue;
+    }
+    if (created) {
+      // The newer message replaces older unsent ones, so reconnecting never delivers a backlog.
+      const { error: replaceError } = await db
+        .from("whatsapp_messages")
+        .update({
+          status: "expired",
+          failed_at: now.toISOString(),
+          next_attempt_at: null,
+          error: "Não enviada: substituída pelo envio seguinte deste agendamento.",
+        })
+        .eq("schedule_id", schedule.id)
+        .in("status", [...OPEN_STATUSES])
+        .neq("id", created.id);
+      if (replaceError) console.error("whatsapp occurrence replace failed", replaceError);
+    }
+    const next = nextRunAfter(
+      new Date(schedule.start_at),
+      schedule.interval_value,
+      schedule.interval_unit as IntervalUnit,
+      now,
+      schedule.weekdays,
+      window,
+    );
+    const { error: advanceError } = await db
+      .from("whatsapp_schedules")
+      .update({ next_run_at: next.toISOString() })
+      .eq("id", schedule.id)
+      .eq("next_run_at", schedule.next_run_at);
+    if (advanceError) console.error("whatsapp schedule advance failed", advanceError);
+  }
 }
 
-// ---- Webhook inbox
+/** Sends every occurrence whose time has come; safe to call from the tick and on reconnection at once. */
+export async function processOccurrences(db: Db, now = new Date()) {
+  const { data: stale } = await db
+    .from("whatsapp_messages")
+    .select("*")
+    .eq("status", "sending")
+    .lt("locked_at", new Date(now.getTime() - SENDING_STALE_MS).toISOString())
+    .limit(25);
+  for (const row of stale ?? []) {
+    try {
+      // Without a stored text nothing was sent yet; with one, the send may have gone out.
+      if (row.body) await move(db, row, { status: "unconfirmed", next_attempt_at: null }, UNCONFIRMED);
+      else await move(db, row, { status: "pending", next_attempt_at: now.toISOString() }, null);
+    } catch (failure) {
+      console.error("whatsapp stale occurrence failed", row.id, failure);
+    }
+  }
+  const { data: open, error } = await db
+    .from("whatsapp_messages")
+    .select("*")
+    .in("status", [...OPEN_STATUSES])
+    .lte("next_attempt_at", now.toISOString())
+    .order("next_attempt_at")
+    .limit(25);
+  if (error) throw new Error(`Falha ao ler envios pendentes: ${error.message}`);
+  let session: Promise<Session> | null = null;
+  const getSession = () => (session ??= readSession());
+  for (const row of open ?? []) {
+    try {
+      await processOne(db, row, now, getSession);
+    } catch (failure) {
+      console.error("whatsapp occurrence failed", row.id, failure);
+    }
+  }
+}
+
+/** One scheduler pass: plan due sends, deliver what can go out, then apply stored callbacks. */
+export async function runTick(db: Db, now = new Date()) {
+  await createDueOccurrences(db, now);
+  await processOccurrences(db, now);
+  await processPendingEvents(db, 20);
+}
+
+// ---- Delivery states
 
 const STATUS_RANK: Record<string, number> = {
   accepted: 0,
+  unconfirmed: 0,
   sent: 1,
   failed: 2,
   delivered: 3,
   read: 4,
 };
 const UNMATCHED_GIVE_UP_MS = 48 * 3_600_000;
+const ZAPI_UNMATCHED_GIVE_UP_MS = 3_600_000;
 
 function failureText(code: unknown, detail: unknown) {
   // 131047: outside Meta's 24-hour window, only an approved message can be delivered.
@@ -328,6 +375,33 @@ function failureText(code: unknown, detail: unknown) {
   return typeof detail === "string" ? detail : "O WhatsApp não entregou a mensagem.";
 }
 
+/** Applies a delivery state without ever moving backwards, keeping the first time each state was seen. */
+async function advance(
+  db: Db,
+  message: MessageRow,
+  state: string,
+  at: string,
+  detail: string | null,
+  shown: string | null,
+) {
+  const update: MessageUpdate = {};
+  if (state === "sent" && !message.sent_at) update.sent_at = at;
+  if (state === "delivered" && !message.delivered_at) update.delivered_at = at;
+  if (state === "read" && !message.read_at) update.read_at = at;
+  if (state === "failed" && !message.failed_at) update.failed_at = at;
+  if (detail) update.error = detail.slice(0, 2000);
+  const advances = (STATUS_RANK[state] ?? 0) > (STATUS_RANK[message.status] ?? 0);
+  if (advances) {
+    update.status = state;
+    if (state !== "failed" && !detail) update.error = null;
+  }
+  if (!Object.keys(update).length) return;
+  const { error } = await db.from("whatsapp_messages").update(update).eq("id", message.id);
+  if (error) throw new Error(error.message);
+  if (advances) await reflect(db, message, state, state === "failed" ? shown : null);
+}
+
+// Meta (previous sending method): its callbacks still arrive for messages sent before the change.
 async function applyStatus(db: Db, raw: unknown): Promise<boolean> {
   const status = record(raw);
   const id = status["id"];
@@ -346,77 +420,149 @@ async function applyStatus(db: Db, raw: unknown): Promise<boolean> {
       ? new Date(seconds * 1000).toISOString()
       : new Date().toISOString();
   const errors = list(status["errors"]);
-  const update: Database["public"]["Tables"]["whatsapp_messages"]["Update"] = {};
-  if (state === "sent" && !message.sent_at) update.sent_at = at;
-  if (state === "delivered" && !message.delivered_at) update.delivered_at = at;
-  if (state === "read" && !message.read_at) update.read_at = at;
-  if (state === "failed" && !message.failed_at) update.failed_at = at;
-  if (errors.length) update.error = JSON.stringify(errors).slice(0, 2000);
-  const advances = (STATUS_RANK[state] ?? 0) > (STATUS_RANK[message.status] ?? 0);
-  if (advances) update.status = state;
-  if (Object.keys(update).length) {
-    const { error: updateError } = await db
-      .from("whatsapp_messages")
-      .update(update)
-      .eq("id", message.id);
-    if (updateError) throw new Error(updateError.message);
+  const first = record(errors[0]);
+  const detail = record(first["error_data"])["details"] ?? first["message"] ?? first["title"];
+  await advance(
+    db,
+    message,
+    state,
+    at,
+    errors.length ? JSON.stringify(errors) : null,
+    failureText(first["code"], detail),
+  );
+  return true;
+}
+
+async function findZapiMessage(db: Db, ids: string[]) {
+  if (!ids.length) return null;
+  const byMessage = await db
+    .from("whatsapp_messages")
+    .select("*")
+    .in("provider_message_id", ids)
+    .limit(1)
+    .maybeSingle();
+  if (byMessage.error) throw new Error(byMessage.error.message);
+  if (byMessage.data) return byMessage.data;
+  const byQueue = await db
+    .from("whatsapp_messages")
+    .select("*")
+    .in("provider_queue_id", ids)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (byQueue.error) throw new Error(byQueue.error.message);
+  return byQueue.data;
+}
+
+/** A confirmation for an unanswered send: adopted only when exactly one such send fits the number. */
+async function adoptUnconfirmed(db: Db, phone: string, messageId: string | null, queueId: string | null) {
+  const { data: rows, error } = await db
+    .from("whatsapp_messages")
+    .select("*")
+    .eq("provider", "zapi")
+    .eq("status", "unconfirmed")
+    .is("provider_message_id", null)
+    .gte("locked_at", new Date(Date.now() - ZAPI_UNMATCHED_GIVE_UP_MS).toISOString())
+    .limit(10);
+  if (error) throw new Error(error.message);
+  if (!rows?.length) return null;
+  const { data: schedules } = await db
+    .from("whatsapp_schedules")
+    .select("id, phone")
+    .in("id", [...new Set(rows.map((row) => row.schedule_id))]);
+  const matching = rows.filter((row) =>
+    (schedules ?? []).some((s) => s.id === row.schedule_id && samePhone(s.phone, phone)),
+  );
+  const only = matching.length === 1 ? matching[0] : undefined;
+  if (!only) return null;
+  const { data: adopted, error: adoptError } = await db
+    .from("whatsapp_messages")
+    .update({ provider_message_id: messageId, provider_queue_id: queueId })
+    .eq("id", only.id)
+    .eq("status", "unconfirmed")
+    .select("*")
+    .maybeSingle();
+  if (adoptError) throw new Error(adoptError.message);
+  return adopted;
+}
+
+/** Returns false when the callback is about a message this app has not (yet) recorded. */
+async function applyZapiEvent(db: Db, raw: unknown): Promise<boolean> {
+  const event = record(raw);
+  const at = zapiMoment(event["momment"]).toISOString();
+  const text = (value: unknown) => (typeof value === "string" && value ? value : null);
+  if (event["type"] === "DeliveryCallback") {
+    const messageId = text(event["messageId"]);
+    const queueId = text(event["zaapId"]);
+    const ids = [messageId, queueId].filter((id): id is string => !!id);
+    const phone = text(event["phone"]);
+    const message =
+      (await findZapiMessage(db, ids)) ??
+      (phone ? await adoptUnconfirmed(db, phone, messageId, queueId) : null);
+    if (!message) return false;
+    const failure = text(event["error"]);
+    if (!failure) await advance(db, message, "sent", at, null, null);
+    else if (zapiDeliveryIsUncertain(failure)) {
+      if (message.status === "accepted")
+        await move(db, message, { status: "unconfirmed", error: failure, next_attempt_at: null }, UNCONFIRMED);
+    } else await advance(db, message, "failed", at, failure, zapiErrorText(failure));
+    return true;
   }
-  if (advances) {
-    const { data: latest } = await db
-      .from("whatsapp_messages")
-      .select("id")
-      .eq("schedule_id", message.schedule_id)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (latest?.id === message.id) {
-      const first = record(errors[0]);
-      const detail = record(first["error_data"])["details"] ?? first["message"] ?? first["title"];
-      const { error: scheduleError } = await db
-        .from("whatsapp_schedules")
-        .update({
-          last_status: state,
-          last_error: state === "failed" ? failureText(first["code"], detail) : null,
-        })
-        .eq("id", message.schedule_id);
-      if (scheduleError) throw new Error(scheduleError.message);
-    }
+  if (event["type"] === "MessageStatusCallback") {
+    const state = zapiMessageState(event["status"]);
+    if (!state) return true;
+    const ids = list(event["ids"]).filter((id): id is string => typeof id === "string" && !!id);
+    const message = await findZapiMessage(db, ids);
+    if (!message) return false;
+    await advance(db, message, state, at, null, null);
+    return true;
   }
   return true;
 }
 
-/** Processes one stored delivery idempotently. Returns "done", or "deferred" while a status still waits for its message. */
+// ---- Callback inbox
+
+/** Processes one stored callback idempotently. Returns "done", or "deferred" while it still waits for its message. */
 export async function processEvent(db: Db, event: EventRow): Promise<"done" | "deferred"> {
   if (event.processed_at) return "done";
   const attempt = { attempts: event.attempts + 1, last_attempt_at: new Date().toISOString() };
+  const defer = async () => {
+    await db
+      .from("whatsapp_webhook_events")
+      .update({ ...attempt, processing_error: null })
+      .eq("id", event.id);
+    return "deferred" as const;
+  };
+  const age = Date.now() - new Date(event.received_at).getTime();
   try {
-    const value = record(
-      record(list(record(list(record(event.payload)["entry"])[0])["changes"])[0])["value"],
-    );
     let note: string | null = null;
-    if (event.event === "whatsapp.status") {
-      let matched = true;
-      for (const status of list(value["statuses"]))
-        matched = (await applyStatus(db, status)) && matched;
-      if (!matched) {
-        if (Date.now() - new Date(event.received_at).getTime() < UNMATCHED_GIVE_UP_MS) {
-          await db
-            .from("whatsapp_webhook_events")
-            .update({ ...attempt, processing_error: null })
-            .eq("id", event.id);
-          return "deferred";
-        }
+    if (event.event.startsWith("zapi.")) {
+      if (!(await applyZapiEvent(db, event.payload))) {
+        if (age < ZAPI_UNMATCHED_GIVE_UP_MS) return defer();
         note = "Sem envio correspondente neste sistema.";
       }
-    } else if (event.event === "whatsapp.template_status") {
-      const name = value["message_template_name"];
-      const state = value["event"];
-      if (typeof name === "string" && typeof state === "string") {
-        const { error } = await db
-          .from("whatsapp_schedules")
-          .update({ template_status: state })
-          .eq("template_name", name);
-        if (error) throw new Error(error.message);
+    } else {
+      const value = record(
+        record(list(record(list(record(event.payload)["entry"])[0])["changes"])[0])["value"],
+      );
+      if (event.event === "whatsapp.status") {
+        let matched = true;
+        for (const status of list(value["statuses"]))
+          matched = (await applyStatus(db, status)) && matched;
+        if (!matched) {
+          if (age < UNMATCHED_GIVE_UP_MS) return defer();
+          note = "Sem envio correspondente neste sistema.";
+        }
+      } else if (event.event === "whatsapp.template_status") {
+        const name = value["message_template_name"];
+        const state = value["event"];
+        if (typeof name === "string" && typeof state === "string") {
+          const { error } = await db
+            .from("whatsapp_schedules")
+            .update({ template_status: state })
+            .eq("template_name", name);
+          if (error) throw new Error(error.message);
+        }
       }
     }
     const { error } = await db
@@ -435,7 +581,7 @@ export async function processEvent(db: Db, event: EventRow): Promise<"done" | "d
   }
 }
 
-/** Recovery for deliveries left unfinished; least recently tried first so blocked rows cannot starve the rest. */
+/** Recovery for callbacks left unfinished; least recently tried first so blocked rows cannot starve the rest. */
 export async function processPendingEvents(db: Db, limit: number) {
   const { data, error } = await db
     .from("whatsapp_webhook_events")
@@ -456,12 +602,7 @@ export async function processPendingEvents(db: Db, limit: number) {
   }
 }
 
-export async function receiveWebhook(
-  db: Db,
-  deliveryId: string,
-  eventName: string,
-  payload: unknown,
-) {
+async function storeEvent(db: Db, deliveryId: string, eventName: string, payload: unknown) {
   const { data: inserted, error } = await db
     .from("whatsapp_webhook_events")
     .insert({
@@ -471,25 +612,56 @@ export async function receiveWebhook(
     })
     .select("*")
     .single();
-  let event = inserted;
-  if (error) {
-    if (error.code !== "23505") throw new Error(error.message);
-    const existing = await db
-      .from("whatsapp_webhook_events")
-      .select("*")
-      .eq("delivery_id", deliveryId)
-      .single();
-    if (existing.error) throw new Error(existing.error.message);
-    event = existing.data;
-  }
-  if (!event) throw new Error("Aviso não foi salvo.");
-  return processEvent(db, event);
+  if (!error) return inserted;
+  if (error.code !== "23505") throw new Error(error.message);
+  const existing = await db
+    .from("whatsapp_webhook_events")
+    .select("*")
+    .eq("delivery_id", deliveryId)
+    .single();
+  if (existing.error) throw new Error(existing.error.message);
+  return existing.data;
+}
+
+/** Meta callbacks forwarded by Lovable (messages sent before the change to the linked device). */
+export async function receiveWebhook(
+  db: Db,
+  deliveryId: string,
+  eventName: string,
+  payload: unknown,
+) {
+  return processEvent(db, await storeEvent(db, deliveryId, eventName, payload));
+}
+
+/**
+ * Z-API callbacks. The linked device also reports the company's ordinary conversations, so a callback
+ * that matches none of this app's messages is kept only while one of its own sends is still unresolved.
+ */
+export async function receiveZapiWebhook(db: Db, payload: Record<string, unknown>, raw: string) {
+  const type = payload["type"];
+  if (type === "ConnectedCallback") return "connected" as const;
+  if (type !== "DeliveryCallback" && type !== "MessageStatusCallback") return "ignored" as const;
+  if (await applyZapiEvent(db, payload)) return "done" as const;
+  const { count, error } = await db
+    .from("whatsapp_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("provider", "zapi")
+    .in("status", ["sending", "unconfirmed"])
+    .gte("locked_at", new Date(Date.now() - ZAPI_UNMATCHED_GIVE_UP_MS).toISOString());
+  if (error) throw new Error(error.message);
+  if (!count) return "ignored" as const;
+  await storeEvent(db, await eventFingerprint(raw), `zapi.${type}`, payload);
+  return "deferred" as const;
 }
 
 // ---- Panel operations (caller already verified by the dashboard session)
 
-function toDto(row: ScheduleRow) {
-  const deliveryError = whatsappDeliveryError(row.last_error);
+type OccurrenceSummary = Pick<
+  MessageRow,
+  "id" | "schedule_id" | "status" | "kind" | "scheduled_for" | "expires_at" | "attempts"
+>;
+
+function toDto(row: ScheduleRow, occurrence: OccurrenceSummary | null) {
   return {
     id: row.id,
     mode: (row.mode === "ai" ? "ai" : "fixed") as ScheduleMode,
@@ -506,12 +678,21 @@ function toDto(row: ScheduleRow) {
     windowStart: row.window_start,
     windowEnd: row.window_end,
     nextRunAt: row.next_run_at,
-    templateStatus: row.template_status,
     lastSentAt: row.last_sent_at,
     lastStatus: row.last_status,
-    lastError: deliveryError.message,
-    errorActionUrl: deliveryError.actionUrl,
+    // Failures recorded by the previous sending method keep their readable explanation.
+    lastError: whatsappDeliveryError(row.last_error).message,
     lastReport: row.last_report,
+    occurrence: occurrence
+      ? {
+          id: occurrence.id,
+          status: occurrence.status,
+          manual: occurrence.kind === "manual",
+          scheduledFor: occurrence.scheduled_for,
+          expiresAt: occurrence.expires_at,
+          attempts: occurrence.attempts,
+        }
+      : null,
   };
 }
 export type WhatsappScheduleDto = ReturnType<typeof toDto>;
@@ -523,7 +704,25 @@ export async function listSchedules(identity: ChatIdentity) {
     .eq("user_id", identity.userId)
     .order("created_at");
   if (error) throw new Error("Não foi possível carregar os números de WhatsApp.");
-  return { connected: whatsappConnected(), schedules: (data ?? []).map(toDto) };
+  const rows = data ?? [];
+  const latest = new Map<string, OccurrenceSummary>();
+  if (rows.length) {
+    const { data: recent } = await identity.supabase
+      .from("whatsapp_messages")
+      .select("id, schedule_id, status, kind, scheduled_for, expires_at, attempts")
+      .in(
+        "schedule_id",
+        rows.map((row) => row.id),
+      )
+      .order("created_at", { ascending: false })
+      .limit(200);
+    for (const message of recent ?? [])
+      if (!latest.has(message.schedule_id)) latest.set(message.schedule_id, message);
+  }
+  return {
+    configured: zapiMissing().length === 0,
+    schedules: rows.map((row) => toDto(row, latest.get(row.id) ?? null)),
+  };
 }
 
 async function ownSchedule(identity: ChatIdentity, id: string) {
@@ -574,30 +773,24 @@ export async function saveSchedule(
     updated_at: now.toISOString(),
   };
   if (input.id) {
-    const current = await ownSchedule(identity, input.id);
-    let template = { name: current.template_name, status: current.template_status };
-    const sameText = input.mode === "ai" || current.message === input.message;
-    if (current.mode !== input.mode || !sameText || !current.template_name) {
-      await deleteTemplate(current.template_name);
-      template = await createTemplate(input.message, input.mode);
-    }
+    await ownSchedule(identity, input.id);
     const { error } = await identity.supabase
       .from("whatsapp_schedules")
-      .update({ ...fields, template_name: template.name, template_status: template.status })
+      .update(fields)
       .eq("id", input.id)
       .eq("user_id", identity.userId);
     if (error) throw new Error("Não foi possível salvar o número.");
+    // A message still waiting must go out with the text as edited, not the one stored earlier.
+    await identity.supabase
+      .from("whatsapp_messages")
+      .update({ body: null, report: null })
+      .eq("schedule_id", input.id)
+      .in("status", [...OPEN_STATUSES]);
     return { id: input.id };
   }
-  const template = await createTemplate(input.message, input.mode);
   const { data, error } = await identity.supabase
     .from("whatsapp_schedules")
-    .insert({
-      ...fields,
-      user_id: identity.userId,
-      template_name: template.name,
-      template_status: template.status,
-    })
+    .insert({ ...fields, user_id: identity.userId })
     .select("id")
     .single();
   if (error || !data) throw new Error("Não foi possível salvar o número.");
@@ -624,19 +817,113 @@ export async function setScheduleActive(identity: ChatIdentity, id: string, acti
 }
 
 export async function removeSchedule(identity: ChatIdentity, id: string) {
-  const current = await ownSchedule(identity, id);
+  await ownSchedule(identity, id);
   const { error } = await identity.supabase
     .from("whatsapp_schedules")
     .delete()
     .eq("id", id)
     .eq("user_id", identity.userId);
   if (error) throw new Error("Não foi possível excluir o número.");
-  await deleteTemplate(current.template_name);
   return { id };
 }
 
+async function requireConnectedDevice() {
+  if (zapiMissing().length) throw new Error(NOT_CONFIGURED);
+  const status = await zapiStatus();
+  if (status.error) throw new Error(status.error);
+  if (!status.connected)
+    throw new Error("O dispositivo não está conectado. Abra “Conectar dispositivo” e leia o QR Code.");
+}
+
+async function sendResult(db: Db, row: MessageRow, scheduleId: string) {
+  const ok = DELIVERED_STATES.includes(row.status);
+  if (ok) return { ok, error: null };
+  const { data } = await db
+    .from("whatsapp_schedules")
+    .select("last_error")
+    .eq("id", scheduleId)
+    .maybeSingle();
+  return { ok, error: data?.last_error ?? row.error ?? "A mensagem não foi enviada." };
+}
+
+async function latestMessage(db: Db, scheduleId: string) {
+  const { data, error } = await db
+    .from("whatsapp_messages")
+    .select("*")
+    .eq("schedule_id", scheduleId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível ler o histórico de envios.");
+  return data;
+}
+
 export async function sendScheduleNow(identity: ChatIdentity, id: string) {
-  if (!whatsappConnected()) throw new Error(NOT_CONNECTED);
-  const current = await ownSchedule(identity, id);
-  return sendScheduleMessage(identity.supabase, current);
+  const db = identity.supabase;
+  const schedule = await ownSchedule(identity, id);
+  await requireConnectedDevice();
+  const now = new Date();
+  const latest = await latestMessage(db, schedule.id);
+  if (latest?.status === "sending")
+    throw new Error("Já existe um envio em andamento para este número. Aguarde alguns instantes.");
+  if (latest?.status === "unconfirmed")
+    throw new Error("O último envio está a confirmar. Use “Reenviar” nesse envio, para não duplicar a mensagem.");
+  let row = latest && (OPEN_STATUSES as readonly string[]).includes(latest.status) ? latest : null;
+  if (row) {
+    // The message already waiting is the one that goes out: sending a second one would duplicate it.
+    const { data } = await db
+      .from("whatsapp_messages")
+      .update({ next_attempt_at: now.toISOString() })
+      .eq("id", row.id)
+      .select("*")
+      .maybeSingle();
+    row = data ?? row;
+  } else {
+    const { data, error } = await db
+      .from("whatsapp_messages")
+      .insert({
+        schedule_id: schedule.id,
+        provider: "zapi",
+        kind: "manual",
+        status: "pending",
+        sent_via: "text",
+        next_attempt_at: now.toISOString(),
+        expires_at: new Date(now.getTime() + MANUAL_VALID_MS).toISOString(),
+      })
+      .select("*")
+      .single();
+    if (error || !data) throw new Error("Não foi possível registrar o envio.");
+    row = data;
+  }
+  const done = await processOne(db, row, now, readSession);
+  return sendResult(db, done, schedule.id);
+}
+
+/** A person decides to send again a message whose first send was never confirmed. */
+export async function resendUnconfirmed(identity: ChatIdentity, messageId: string) {
+  const db = identity.supabase;
+  const { data: message } = await db
+    .from("whatsapp_messages")
+    .select("*")
+    .eq("id", messageId)
+    .maybeSingle();
+  if (!message) throw new Error("Envio não encontrado.");
+  const schedule = await ownSchedule(identity, message.schedule_id);
+  await requireConnectedDevice();
+  const now = new Date();
+  const { data: reopened } = await db
+    .from("whatsapp_messages")
+    .update({
+      status: "pending",
+      error: null,
+      next_attempt_at: now.toISOString(),
+      expires_at: new Date(now.getTime() + MANUAL_VALID_MS).toISOString(),
+    })
+    .eq("id", message.id)
+    .eq("status", "unconfirmed")
+    .select("*")
+    .maybeSingle();
+  if (!reopened) throw new Error("Este envio não está mais a confirmar.");
+  const done = await processOne(db, reopened, now, readSession);
+  return sendResult(db, done, schedule.id);
 }

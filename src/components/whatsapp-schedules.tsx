@@ -37,6 +37,7 @@ import {
   deleteWhatsappSchedule,
   listWhatsappSchedules,
   listWhatsappReportSheets,
+  resendWhatsappMessage,
   saveWhatsappSchedule,
   sendWhatsappScheduleNow,
   setWhatsappScheduleActive,
@@ -103,6 +104,11 @@ function emptyForm(): FormState {
 }
 
 const STATUS_LABELS: Record<string, string> = {
+  pending: "Aguardando envio",
+  waiting_connection: "Aguardando conexão",
+  sending: "Enviando",
+  unconfirmed: "A confirmar",
+  expired: "Não enviada",
   accepted: "Enviada",
   sent: "Enviada",
   delivered: "Entregue",
@@ -111,6 +117,11 @@ const STATUS_LABELS: Record<string, string> = {
   generating: "IA escrevendo",
 };
 const GENERATING_LIMIT_MS = 3 * 60_000;
+const PROBLEM_STATUSES = ["failed", "expired"];
+const NOTICE_STATUSES = ["pending", "waiting_connection", "unconfirmed", "failed", "expired"];
+function formatTime(iso: string) {
+  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
 
 export function WhatsappSchedules() {
   const [open, setOpen] = useState(false);
@@ -149,6 +160,7 @@ function WhatsappPanel() {
   const remove = useServerFn(deleteWhatsappSchedule);
   const toggle = useServerFn(setWhatsappScheduleActive);
   const sendNow = useServerFn(sendWhatsappScheduleNow);
+  const resend = useServerFn(resendWhatsappMessage);
   const [form, setForm] = useState<FormState | null>(null);
   const [removing, setRemoving] = useState<Schedule | null>(null);
   const list = useQuery({ queryKey, queryFn: () => fetchList(), refetchInterval: 30_000 });
@@ -204,6 +216,19 @@ function WhatsappPanel() {
       else toast.error(result.error ?? "Não foi possível enviar.");
     },
     onError: (e: Error) => toast.error(e.message),
+  });
+
+  const resendMutation = useMutation({
+    mutationFn: (id: string) => resend({ data: { id } }),
+    onSuccess: async (result) => {
+      await refresh();
+      if (result.ok) toast.success("Mensagem reenviada ao WhatsApp.");
+      else toast.error(result.error ?? "Não foi possível reenviar.");
+    },
+    onError: async (e: Error) => {
+      await refresh();
+      toast.error(e.message);
+    },
   });
 
   if (form) {
@@ -508,10 +533,10 @@ function WhatsappPanel() {
   const schedules = list.data?.schedules ?? [];
   return (
     <section className="space-y-4 border-t pt-5">
-      {list.data && !list.data.connected && (
+      {list.data && !list.data.configured && (
         <p className="border-l-2 border-warning pl-3 text-sm text-muted-foreground">
-          O WhatsApp da empresa ainda não está conectado. Você já pode cadastrar os números; os
-          envios começam assim que a conexão for concluída.
+          Configuração pendente: o envio pelo dispositivo conectado ainda não foi configurado. Você
+          já pode cadastrar os números; veja “Conectar dispositivo” nas Configurações.
         </p>
       )}
       <Button onClick={() => setForm(emptyForm())}>
@@ -578,32 +603,42 @@ function WhatsappPanel() {
                   <Badge variant="secondary">IA escrevendo a mensagem…</Badge>
                 )
               ) : s.lastStatus && s.lastSentAt ? (
-                <Badge variant={s.lastStatus === "failed" ? "destructive" : "secondary"}>
+                <Badge variant={PROBLEM_STATUSES.includes(s.lastStatus) ? "destructive" : "secondary"}>
                   {STATUS_LABELS[s.lastStatus] ?? s.lastStatus} · {formatDate(s.lastSentAt)}
                 </Badge>
               ) : (
                 <Badge variant="outline">Ainda não enviada</Badge>
               )}
-              {s.templateStatus === "PENDING" && (
-                <Badge variant="outline">Mensagem em análise pelo WhatsApp</Badge>
-              )}
-              {s.mode === "ai" && s.templateStatus === "APPROVED" && (
+              {s.occurrence?.scheduledFor && NOTICE_STATUSES.includes(s.occurrence.status) && (
                 <Badge variant="outline">
-                  Fora das 24h de conversa, o relatório vai em uma linha só
+                  Previsto para {formatDate(s.occurrence.scheduledFor)}
+                  {s.occurrence.expiresAt &&
+                  (s.occurrence.status === "pending" || s.occurrence.status === "waiting_connection")
+                    ? ` · vale até ${formatTime(s.occurrence.expiresAt)}`
+                    : ""}
                 </Badge>
               )}
-              {s.templateStatus === "REJECTED" && (
-                <Badge variant="destructive">Mensagem reprovada pelo WhatsApp</Badge>
-              )}
             </div>
-            {s.lastStatus === "failed" && s.lastError && (
+            {s.lastStatus && NOTICE_STATUSES.includes(s.lastStatus) && s.lastError && (
               <div className="space-y-2 text-xs">
-                <p className="text-destructive break-words">{s.lastError}</p>
-                {s.errorActionUrl && (
-                  <Button size="sm" variant="outline" asChild>
-                    <a href={s.errorActionUrl} target="_blank" rel="noopener noreferrer">
-                      Configurar moeda na Meta
-                    </a>
+                <p
+                  className={`break-words ${PROBLEM_STATUSES.includes(s.lastStatus) ? "text-destructive" : "text-muted-foreground"}`}
+                >
+                  {s.lastError}
+                </p>
+                {s.lastStatus === "unconfirmed" && s.occurrence?.status === "unconfirmed" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={resendMutation.isPending}
+                    onClick={() => s.occurrence && resendMutation.mutate(s.occurrence.id)}
+                  >
+                    {resendMutation.isPending ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Send className="size-4" />
+                    )}
+                    Reenviar
                   </Button>
                 )}
               </div>

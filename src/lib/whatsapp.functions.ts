@@ -50,3 +50,41 @@ export const sendWhatsappScheduleNow = createServerFn({ method: "POST" })
     const { sendScheduleNow } = await import("./whatsapp.server");
     return sendScheduleNow(context, data.id);
   });
+
+export const resendWhatsappMessage = createServerFn({ method: "POST" })
+  .middleware([requireDashboardAuth])
+  .inputValidator((d) => idSchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const { resendUnconfirmed } = await import("./whatsapp.server");
+    return resendUnconfirmed(context, data.id);
+  });
+
+// ---- Linked device (QR Code). Only the session state reaches the browser, never the Z-API credentials.
+
+export const getWhatsappDevice = createServerFn({ method: "GET" })
+  .middleware([requireDashboardAuth])
+  .handler(async () => {
+    const { deviceState } = await import("./zapi.server");
+    return deviceState();
+  });
+
+export const prepareWhatsappDevice = createServerFn({ method: "POST" })
+  .middleware([requireDashboardAuth])
+  .handler(async () => {
+    const { prepareDevice } = await import("./zapi.server");
+    return prepareDevice();
+  });
+
+export const getWhatsappDeviceQr = createServerFn({ method: "POST" })
+  .middleware([requireDashboardAuth])
+  .handler(async () => {
+    const { deviceQr } = await import("./zapi.server");
+    return deviceQr();
+  });
+
+export const restartWhatsappDevice = createServerFn({ method: "POST" })
+  .middleware([requireDashboardAuth])
+  .handler(async () => {
+    const { restartDevice } = await import("./zapi.server");
+    return restartDevice();
+  });

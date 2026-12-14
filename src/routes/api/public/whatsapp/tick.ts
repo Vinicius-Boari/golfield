@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 
-// Called once per minute by the Cloud schedule; sends every WhatsApp message whose time has come.
+// Called once per minute by the Cloud schedule; plans due WhatsApp messages and sends the ones waiting.
 export const Route = createFileRoute("/api/public/whatsapp/tick")({
   server: {
     handlers: {
@@ -12,9 +12,8 @@ export const Route = createFileRoute("/api/public/whatsapp/tick")({
         const started = startBackgroundWork(request, async () => {
           try {
             const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-            const { runDueSchedules, processPendingEvents } = await import("@/lib/whatsapp.server");
-            await runDueSchedules(supabaseAdmin);
-            await processPendingEvents(supabaseAdmin, 20);
+            const { runTick } = await import("@/lib/whatsapp.server");
+            await runTick(supabaseAdmin);
           } catch (error) {
             console.error("whatsapp tick failed", error);
           }
