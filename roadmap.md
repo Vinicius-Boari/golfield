@@ -1,7 +1,7 @@
 # Chat de IA no GolField
 
 - [x] Trocar o envio automático de WhatsApp para o dispositivo conectado por QR Code (Z-API): seção Conectar dispositivo, envio pendente com reenvio ao reconectar, estado "a confirmar" e avisos de entrega.
-- [ ] Cadastrar a instância da Z-API nos segredos do projeto (ZAPI_INSTANCE_ID, ZAPI_INSTANCE_TOKEN, ZAPI_CLIENT_TOKEN) — depende da usuária.
+- [x] Cadastrar a instância da Z-API nos segredos do projeto (conta Omni Z-API: ID do canal e Chave de API).
 - [ ] Ler o QR Code e confirmar um envio real pelo dispositivo conectado — depende da instância cadastrada e da publicação.
 
 - [x] Conferir o aviso de moeda do WhatsApp em português e o acesso seguro à configuração da Meta no cadastro real; 27 testes passaram, nenhum envio realizado.

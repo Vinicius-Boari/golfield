@@ -81,10 +81,3 @@ export const getWhatsappDeviceQr = createServerFn({ method: "POST" })
     const { deviceQr } = await import("./zapi.server");
     return deviceQr();
   });
-
-export const restartWhatsappDevice = createServerFn({ method: "POST" })
-  .middleware([requireDashboardAuth])
-  .handler(async () => {
-    const { restartDevice } = await import("./zapi.server");
-    return restartDevice();
-  });

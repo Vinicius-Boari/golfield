@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, QrCode, RefreshCw, RotateCw, Smartphone } from "lucide-react";
-import { toast } from "sonner";
+import { Loader2, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   getWhatsappDevice,
   getWhatsappDeviceQr,
   prepareWhatsappDevice,
-  restartWhatsappDevice,
 } from "@/lib/whatsapp.functions";
 
 export const whatsappDeviceKey = ["whatsapp-device"] as const;
@@ -17,9 +15,8 @@ export const whatsappDeviceKey = ["whatsapp-device"] as const;
 const QR_REFRESH_MS = 15_000;
 const QR_MAX_CALLS = 3;
 const SECRET_LABELS: Record<string, string> = {
-  ZAPI_INSTANCE_ID: "ID da instância",
-  ZAPI_INSTANCE_TOKEN: "Token da instância",
-  ZAPI_CLIENT_TOKEN: "Token de segurança da conta (Client-Token)",
+  ZAPI_INSTANCE_ID: "ID do canal",
+  ZAPI_SECRET_KEY: "Chave de API",
 };
 
 type Phase =
@@ -35,7 +32,6 @@ export function WhatsappDevice() {
   const fetchState = useServerFn(getWhatsappDevice);
   const fetchQr = useServerFn(getWhatsappDeviceQr);
   const prepare = useServerFn(prepareWhatsappDevice);
-  const restart = useServerFn(restartWhatsappDevice);
   const [qrRun, setQrRun] = useState(0);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const scanning = phase.kind === "loading" || phase.kind === "showing";
@@ -106,15 +102,6 @@ export function WhatsappDevice() {
     setPhase({ kind: "loading" });
     setQrRun((run) => run + 1);
   };
-  const restartMutation = useMutation({
-    mutationFn: () => restart(),
-    onSuccess: async () => {
-      toast.success("Conexão reiniciada. Conferindo o estado do aparelho…");
-      await qc.invalidateQueries({ queryKey: whatsappDeviceKey });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-
   return (
     <div className="space-y-4" data-testid="whatsapp-device">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
@@ -148,11 +135,11 @@ export function WhatsappDevice() {
 
       {data && !configured && (
         <div className="space-y-2 border-l-2 border-warning pl-4 text-sm">
-          <p className="font-medium">Falta cadastrar a instância da Z-API</p>
+          <p className="font-medium">Falta cadastrar o canal da Z-API</p>
           <ol className="list-decimal space-y-1 pl-4 text-muted-foreground leading-relaxed">
-            <li>Crie uma conta em z-api.io e uma instância para o número da empresa.</li>
-            <li>No painel da Z-API, abra a instância e copie o ID e o Token da instância.</li>
-            <li>Em Segurança, gere e ative o Token de segurança da conta.</li>
+            <li>No painel da Z-API (app.omni.z-api.io), crie um canal WhatsApp Web para o número da empresa.</li>
+            <li>Abra o canal e copie o ID do canal.</li>
+            <li>Em Segurança → Credenciais da API, gere a Chave de API.</li>
             <li>
               No Lovable, abra Configurações do projeto → Segredos e cadastre cada valor com o nome
               indicado abaixo.
@@ -220,7 +207,7 @@ export function WhatsappDevice() {
           {phase.kind === "passkey" && (
             <p className="text-sm text-muted-foreground break-words">
               Este celular pede a Chave de Acesso do WhatsApp para conectar. Conclua a conexão pelo
-              painel da Z-API (app.z-api.io), na página da instância, e depois toque em Atualizar aqui.
+              painel da Z-API (app.omni.z-api.io), na página do canal, e depois toque em Atualizar aqui.
             </p>
           )}
           {phase.kind === "error" && <p className="text-sm text-destructive break-words">{phase.message}</p>}
@@ -233,12 +220,6 @@ export function WhatsappDevice() {
         </div>
       )}
 
-      {configured && prepareMutation.data && !prepareMutation.data.singleQueue && (
-        <p className="border-l-2 border-warning pl-3 text-xs text-muted-foreground">
-          Não foi possível desligar a fila própria da Z-API. O painel só entrega mensagens com o
-          aparelho conectado, mas confira essa opção no painel da Z-API.
-        </p>
-      )}
       {configured && prepareMutation.data && !prepareMutation.data.callbacks && (
         <p className="border-l-2 border-warning pl-3 text-xs text-muted-foreground">
           Os avisos de entrega da Z-API ainda não foram ativados. As mensagens saem normalmente, mas
@@ -259,17 +240,6 @@ export function WhatsappDevice() {
           <RefreshCw className={`size-4 ${state.isFetching ? "animate-spin" : ""}`} />
           Atualizar
         </Button>
-        {configured && (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={restartMutation.isPending}
-            onClick={() => restartMutation.mutate()}
-          >
-            {restartMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <RotateCw className="size-4" />}
-            Reiniciar conexão
-          </Button>
-        )}
       </div>
     </div>
   );

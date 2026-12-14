@@ -95,15 +95,16 @@ beforeEach(() => {
   connected = false;
   sendBehaviour = "ok";
   sends = [];
-  Object.assign(process.env, { ZAPI_INSTANCE_ID: "instance", ZAPI_INSTANCE_TOKEN: "token", ZAPI_CLIENT_TOKEN: "client" });
+  Object.assign(process.env, { ZAPI_INSTANCE_ID: "instance", ZAPI_SECRET_KEY: "secret" });
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    assert.equal(new Headers(init?.headers).get("Client-Token"), "client");
-    if (url.endsWith("/status")) return Response.json({ connected, smartphoneConnected: connected });
+    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer secret");
+    assert.ok(url.startsWith("https://api.omni.z-api.io/v1/channels/instance/"));
+    if (url.endsWith("/zapi/status")) return Response.json({ connected, smartphoneConnected: connected });
     if (url.endsWith("/send-text")) {
       sends.push(JSON.parse(String(init?.body)));
       if (sendBehaviour === "timeout") throw new DOMException("timed out", "TimeoutError");
-      return Response.json({ zaapId: `Z${sends.length}`, messageId: `M${sends.length}`, id: `M${sends.length}` });
+      return Response.json({ messageId: `M${sends.length}` });
     }
     throw new Error(`unexpected request ${url.split("/").at(-1)}`);
   }) as typeof fetch;
@@ -113,6 +114,18 @@ afterEach(() => {
 });
 
 describe("Envio automático pelo dispositivo conectado", () => {
+  it("recusa do canal desconectado mantém o envio aguardando a conexão", async () => {
+    const { zapiSendText } = await import("./zapi.server");
+    globalThis.fetch = (async () =>
+      Response.json(
+        { code: "BUSINESS_RULE_VIOLATION", subCode: "CHANNEL_DISCONNECTED", message: "Channel is disconnected" },
+        { status: 422 },
+      )) as typeof fetch;
+    const outcome = await zapiSendText("5511958195475", "oi");
+    assert.equal(outcome.kind, "rejected");
+    assert.equal(outcome.kind === "rejected" && outcome.disconnected, true);
+  });
+
   it("guarda o envio do dia enquanto o aparelho está desconectado e envia uma única vez ao reconectar", async () => {
     const schedule = addSchedule();
     await runTick(db, new Date("2026-12-14T10:00:30.000Z"));
@@ -128,7 +141,10 @@ describe("Envio automático pelo dispositivo conectado", () => {
     await runTick(db, new Date("2026-12-14T13:00:00.000Z"));
     await runTick(db, new Date("2026-12-14T13:01:00.000Z"));
     assert.equal(sends.length, 1);
-    assert.deepEqual(sends[0], { phone: "5511958195475", message: "*Mensagem Automatica:*\nBom dia!" });
+    assert.deepEqual(sends[0], {
+      recipient: { identifier: "5511958195475" },
+      content: { type: "TEXT", body: { message: "*Mensagem Automatica:*\nBom dia!" } },
+    });
     assert.equal(messages().length, 1);
     assert.equal(messages()[0]?.["status"], "accepted");
     assert.equal(messages()[0]?.["provider_message_id"], "M1");
