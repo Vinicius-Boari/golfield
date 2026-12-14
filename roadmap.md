@@ -1,5 +1,10 @@
 # Chat de IA no GolField
 
+- [x] Conferir o aviso de moeda do WhatsApp em português e o acesso seguro à configuração da Meta no cadastro real; 27 testes passaram, nenhum envio realizado.
+- [x] Orientar como configurar a moeda da conta WhatsApp Business usando o endereço fornecido pela Meta.
+- [x] Esclarecer que a assinatura ChatGPT gera o relatório e a Meta cobra separadamente mensagens elegíveis; o erro confirmado é de moeda, não de falta de saldo.
+- [ ] Confirmar entrega de relatório após configurar a moeda — depende da administradora da conta na Meta.
+
 - [x] Corrigir a retenção dos relatórios automáticos usando o contexto da requisição Nitro; 22 testes passaram, incluindo conclusão após a resposta e bloqueio antes de iniciar quando não há retenção. Chamada local autorizada retorna 503 em 0,09 s sem iniciar trabalho; chamada sem autorização retorna 401.
 - [ ] Conferir a correção no agendamento publicado — aguarda publicação pela usuária; o registro antigo das 13h não foi reenviado.
 

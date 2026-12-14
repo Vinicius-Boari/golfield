@@ -597,7 +597,16 @@ function WhatsappPanel() {
               )}
             </div>
             {s.lastStatus === "failed" && s.lastError && (
-              <p className="text-xs text-destructive break-words">{s.lastError}</p>
+              <div className="space-y-2 text-xs">
+                <p className="text-destructive break-words">{s.lastError}</p>
+                {s.errorActionUrl && (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={s.errorActionUrl} target="_blank" rel="noopener noreferrer">
+                      Configurar moeda na Meta
+                    </a>
+                  </Button>
+                )}
+              </div>
             )}
             <div className="flex flex-wrap gap-2 pt-1">
               <Button

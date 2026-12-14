@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import type { ChatIdentity } from "./chat-access.server";
+import { whatsappDeliveryError } from "./whatsapp-delivery-error";
 import {
   buildPhone,
   formatAutomaticMessage,
@@ -269,7 +270,7 @@ export async function sendScheduleMessage(db: Db, schedule: ScheduleRow) {
   if (updateError) console.error("whatsapp_schedules update failed", updateError);
   // A delivery status can arrive before the message id is saved: apply any that were waiting.
   if (providerId) await processPendingEvents(db, 10);
-  return { ok: !failure, error: shown ?? failure };
+  return { ok: !failure, error: whatsappDeliveryError(shown ?? failure).message };
 }
 
 export async function runDueSchedules(db: Db, now = new Date()) {
@@ -488,6 +489,7 @@ export async function receiveWebhook(
 // ---- Panel operations (caller already verified by the dashboard session)
 
 function toDto(row: ScheduleRow) {
+  const deliveryError = whatsappDeliveryError(row.last_error);
   return {
     id: row.id,
     mode: (row.mode === "ai" ? "ai" : "fixed") as ScheduleMode,
@@ -507,7 +509,8 @@ function toDto(row: ScheduleRow) {
     templateStatus: row.template_status,
     lastSentAt: row.last_sent_at,
     lastStatus: row.last_status,
-    lastError: row.last_error,
+    lastError: deliveryError.message,
+    errorActionUrl: deliveryError.actionUrl,
     lastReport: row.last_report,
   };
 }
