@@ -59,13 +59,17 @@ export const resendWhatsappMessage = createServerFn({ method: "POST" })
     return resendUnconfirmed(context, data.id);
   });
 
-// ---- Linked device (QR Code). Only the session state reaches the browser, never the Z-API credentials.
+// ---- Sending routes: official WhatsApp Business and the linked device (QR Code). Only their state reaches the browser, never a credential.
 
 export const getWhatsappDevice = createServerFn({ method: "GET" })
   .middleware([requireDashboardAuth])
   .handler(async () => {
-    const { deviceState } = await import("./zapi.server");
-    return deviceState();
+    const [{ deviceState }, { officialState }] = await Promise.all([
+      import("./zapi.server"),
+      import("./whatsapp-meta.server"),
+    ]);
+    const [device, official] = await Promise.all([deviceState(), officialState()]);
+    return { ...device, official };
   });
 
 export const prepareWhatsappDevice = createServerFn({ method: "POST" })

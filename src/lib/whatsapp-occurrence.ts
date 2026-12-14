@@ -13,7 +13,8 @@ export function retryDelayMs(attempts: number) {
 
 export type SendOutcome =
   | { kind: "accepted"; messageId: string | null; queueId: string | null }
-  | { kind: "rejected"; detail: string; disconnected: boolean }
+  /** `blocked`: the provider cannot send for now (subscription); try again later without giving up. */
+  | { kind: "rejected"; detail: string; disconnected: boolean; blocked?: boolean; code?: number }
   /** The provider may or may not have taken the message: never resend without a person deciding. */
   | { kind: "unknown"; detail: string };
 
@@ -38,17 +39,80 @@ export function classifySendResponse(
     const messageId = field(json, "messageId") ?? field(json, "id");
     const queueId = field(json, "zaapId");
     if (messageId || queueId) return { kind: "accepted", messageId, queueId };
-    if (error) return { kind: "rejected", detail: error, disconnected: isDisconnected(error) };
+    if (error) return rejection(error, text);
     return { kind: "unknown", detail: "A Z-API Omni respondeu sem confirmar o envio." };
   }
   if (httpStatus >= 500)
     return { kind: "unknown", detail: `A Z-API Omni respondeu com erro interno (${httpStatus}).` };
   const detail = error ?? (text.trim().slice(0, 300) || `Envio recusado (${httpStatus}).`);
-  return { kind: "rejected", detail, disconnected: isDisconnected(detail) };
+  return rejection(detail, text);
 }
 
-function isDisconnected(detail: string) {
-  return /not connected|disconnected|restore the session|n[aã]o conectad/i.test(detail);
+function rejection(detail: string, text: string): SendOutcome {
+  const all = `${detail} ${text}`;
+  if (/NEED_SIGN_ZAPI|subscription|assinatura/i.test(all))
+    return {
+      kind: "rejected",
+      detail: "O canal da Z-API Omni está sem assinatura ativa para enviar mensagens.",
+      disconnected: false,
+      blocked: true,
+    };
+  return {
+    kind: "rejected",
+    detail,
+    disconnected: /not connected|disconnected|restore the session|n[aã]o conectad/i.test(all),
+  };
+}
+
+/** Wait between tries while the fallback channel cannot send at all (no subscription). */
+export const BLOCKED_RETRY_MS = 15 * 60_000;
+
+// ---- Official WhatsApp Business (Meta) answers
+
+const META_WINDOW =
+  "A Meta só entrega esta mensagem a quem conversou com o número da empresa nas últimas 24 horas, ou por um modelo aprovado.";
+const META_CURRENCY =
+  "A Meta bloqueou a entrega porque a moeda da conta WhatsApp Business não foi configurada.";
+
+/** What a person reads about an official failure; the provider's raw answer stays in the server log. */
+export function metaFailureText(code: unknown, detail: unknown) {
+  const text = typeof detail === "string" ? detail : "";
+  if (Number(code) === 131047) return META_WINDOW;
+  if (/currency is not configured/i.test(text)) return META_CURRENCY;
+  const number = Number(code);
+  const label = Number.isFinite(number) && number > 0 ? ` (erro ${number})` : "";
+  return text ? `${text.slice(0, 300)}${label}` : `A Meta não entregou a mensagem${label}.`;
+}
+
+/**
+ * Only a clear refusal counts as a confirmed failure. No answer, a server error or a success
+ * without a message id may still have been sent, so they never trigger the fallback.
+ */
+export function classifyMetaResponse(
+  httpStatus: number | null,
+  json: unknown,
+  text: string,
+): SendOutcome {
+  if (httpStatus === null)
+    return { kind: "unknown", detail: "O WhatsApp oficial não respondeu a tempo ao pedido de envio." };
+  if (httpStatus >= 200 && httpStatus < 300) {
+    const messages = (json as { messages?: unknown } | null)?.messages;
+    const first = Array.isArray(messages) ? field(messages[0], "id") : null;
+    if (first) return { kind: "accepted", messageId: first, queueId: null };
+    return { kind: "unknown", detail: "O WhatsApp oficial respondeu sem confirmar o envio." };
+  }
+  if (httpStatus >= 500 || httpStatus === 408)
+    return { kind: "unknown", detail: `O WhatsApp oficial respondeu com erro interno (${httpStatus}).` };
+  const error = (json as { error?: unknown } | null)?.error;
+  const code = Number((error as { code?: unknown } | null)?.code);
+  const data = (error as { error_data?: unknown } | null)?.error_data;
+  const detail = field(data, "details") ?? field(error, "message") ?? (typeof error === "string" ? error : null);
+  return {
+    kind: "rejected",
+    detail: metaFailureText(Number.isFinite(code) ? code : httpStatus, detail ?? text.slice(0, 300)),
+    disconnected: false,
+    ...(Number.isFinite(code) ? { code } : {}),
+  };
 }
 
 export type OccurrencePlan = "expire" | "cancel" | "wait" | "send";
@@ -73,6 +137,8 @@ export function afterSend(outcome: SendOutcome, attempts: number, now: Date): Af
   if (outcome.kind === "accepted") return { status: "accepted", nextAttemptAt: null };
   if (outcome.kind === "unknown") return { status: "unconfirmed", nextAttemptAt: null };
   if (outcome.disconnected) return { status: "waiting_connection", nextAttemptAt: now };
+  if (outcome.blocked)
+    return { status: "pending", nextAttemptAt: new Date(now.getTime() + BLOCKED_RETRY_MS) };
   if (attempts >= MAX_SEND_ATTEMPTS) return { status: "failed", nextAttemptAt: null };
   return { status: "pending", nextAttemptAt: new Date(now.getTime() + retryDelayMs(attempts)) };
 }

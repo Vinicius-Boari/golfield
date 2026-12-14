@@ -349,9 +349,14 @@ export type Database = {
           error: string | null
           expires_at: string | null
           failed_at: string | null
+          fallback_at: string | null
           id: string
           kind: string
           locked_at: string | null
+          meta_attempted_at: string | null
+          meta_error: string | null
+          meta_message_id: string | null
+          meta_status: string | null
           next_attempt_at: string | null
           provider: string
           provider_message_id: string | null
@@ -373,9 +378,14 @@ export type Database = {
           error?: string | null
           expires_at?: string | null
           failed_at?: string | null
+          fallback_at?: string | null
           id?: string
           kind?: string
           locked_at?: string | null
+          meta_attempted_at?: string | null
+          meta_error?: string | null
+          meta_message_id?: string | null
+          meta_status?: string | null
           next_attempt_at?: string | null
           provider?: string
           provider_message_id?: string | null
@@ -396,9 +406,14 @@ export type Database = {
           error?: string | null
           expires_at?: string | null
           failed_at?: string | null
+          fallback_at?: string | null
           id?: string
           kind?: string
           locked_at?: string | null
+          meta_attempted_at?: string | null
+          meta_error?: string | null
+          meta_message_id?: string | null
+          meta_status?: string | null
           next_attempt_at?: string | null
           provider?: string
           provider_message_id?: string | null

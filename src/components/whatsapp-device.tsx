@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, QrCode, RefreshCw, Smartphone } from "lucide-react";
+import { BadgeCheck, Loader2, QrCode, RefreshCw, Smartphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -102,15 +102,56 @@ export function WhatsappDevice() {
     setPhase({ kind: "loading" });
     setQrRun((run) => run + 1);
   };
+  const official = data?.official;
   return (
     <div className="space-y-4" data-testid="whatsapp-device">
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+      <div>
+        <h3 className="font-semibold">Caminhos de envio do WhatsApp</h3>
+        <p className="text-xs text-muted-foreground">
+          Cada mensagem tenta primeiro o caminho principal. A reserva só é usada quando o principal
+          recusa ou avisa que não entregou.
+        </p>
+      </div>
+      <div className="space-y-2" data-testid="whatsapp-official">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <BadgeCheck className="size-5 shrink-0 text-muted-foreground" />
+            <h4 className="min-w-0 text-sm font-semibold">Principal: WhatsApp Business oficial</h4>
+          </div>
+          {state.isLoading ? (
+            <Loader2 className="size-4 animate-spin text-muted-foreground" />
+          ) : !official ? (
+            <Badge variant="destructive">Erro</Badge>
+          ) : !official.configured ? (
+            <Badge variant="outline">Não conectado</Badge>
+          ) : official.ok ? (
+            <Badge>Conectado</Badge>
+          ) : (
+            <Badge variant="destructive">Sem resposta</Badge>
+          )}
+        </div>
+        {official?.ok && (
+          <p className="text-sm text-muted-foreground">
+            {official.phone ? `Número: ${official.phone}${official.name ? ` (${official.name})` : ""}. ` : ""}
+            Segue as regras da Meta: fora das 24 horas de conversa, usa o modelo aprovado. “Conectado”
+            não garante a entrega; cada envio mostra o resultado no histórico.
+          </p>
+        )}
+        {official && !official.configured && (
+          <p className="text-sm text-muted-foreground">
+            O WhatsApp Business não está conectado a este painel. Enquanto isso, as mensagens seguem
+            direto pela reserva.
+          </p>
+        )}
+        {official?.error && <p className="text-sm text-destructive break-words">{official.error}</p>}
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t pt-4">
         <div className="flex min-w-0 items-center gap-3">
           <Smartphone className="size-5 shrink-0 text-muted-foreground" />
           <div className="min-w-0">
-            <h3 className="font-semibold">Conectar dispositivo</h3>
+            <h4 className="text-sm font-semibold">Reserva: Z-API Omni (QR)</h4>
             <p className="text-xs text-muted-foreground">
-              As mensagens automáticas saem pelo WhatsApp do celular da empresa, como um aparelho conectado.
+              Envia pelo WhatsApp do celular da empresa, como um aparelho conectado.
             </p>
           </div>
         </div>
@@ -223,8 +264,8 @@ export function WhatsappDevice() {
 
       {configured && prepareMutation.data && !prepareMutation.data.callbacks && (
         <p className="border-l-2 border-warning pl-3 text-xs text-muted-foreground">
-          Os avisos de entrega da Z-API Omni ainda não foram ativados. As mensagens saem normalmente, mas
-          o painel pode não mostrar “entregue” e “lida”.
+          Os avisos de entrega da Z-API Omni ainda não foram ativados. A reserva envia normalmente, mas
+          o painel pode não mostrar “entregue” e “lida” para os envios dela.
         </p>
       )}
 

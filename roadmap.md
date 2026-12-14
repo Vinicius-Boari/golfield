@@ -1,5 +1,8 @@
 # Chat de IA no GolField
 
+- [x] Envio de WhatsApp com o oficial como principal e o Z-API Omni como reserva após falha confirmada; 99 testes passaram com provedores simulados, nenhuma mensagem real enviada.
+- [ ] Confirmar um envio real pelos dois caminhos — aguarda a publicação pela usuária (o agendador roda na versão publicada) e a troca da Chave de API do Omni exposta em capturas.
+
 - [x] Trocar o envio automático de WhatsApp para o dispositivo conectado por QR Code (Z-API): seção Conectar dispositivo, envio pendente com reenvio ao reconectar, estado "a confirmar" e avisos de entrega.
 - [x] Cadastrar a instância da Z-API nos segredos do projeto (conta Omni Z-API: ID do canal e Chave de API).
 - [ ] Ler o QR Code e confirmar um envio real pelo dispositivo conectado — depende da instância cadastrada e da publicação.

@@ -109,8 +109,8 @@ const STATUS_LABELS: Record<string, string> = {
   sending: "Enviando",
   unconfirmed: "A confirmar",
   expired: "Não enviada",
-  accepted: "Enviada",
-  sent: "Enviada",
+  accepted: "Aceita, aguardando entrega",
+  sent: "Enviada, aguardando entrega",
   delivered: "Entregue",
   read: "Lida",
   failed: "Falhou",
@@ -118,7 +118,9 @@ const STATUS_LABELS: Record<string, string> = {
 };
 const GENERATING_LIMIT_MS = 3 * 60_000;
 const PROBLEM_STATUSES = ["failed", "expired"];
+const DONE_STATUSES = ["accepted", "sent", "delivered", "read"];
 const NOTICE_STATUSES = ["pending", "waiting_connection", "unconfirmed", "failed", "expired"];
+const ROUTE_LABELS = { official: "WhatsApp oficial", fallback: "Reserva Z-API Omni" } as const;
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
@@ -212,7 +214,8 @@ function WhatsappPanel() {
     mutationFn: (id: string) => sendNow({ data: { id } }),
     onSuccess: async (result) => {
       await refresh();
-      if (result.ok) toast.success("Mensagem enviada ao WhatsApp.");
+      if (result.ok)
+        toast.success(`Mensagem aceita pelo caminho ${ROUTE_LABELS[result.route]}. A entrega aparece no histórico quando for confirmada.`);
       else toast.error(result.error ?? "Não foi possível enviar.");
     },
     onError: (e: Error) => toast.error(e.message),
@@ -222,7 +225,8 @@ function WhatsappPanel() {
     mutationFn: (id: string) => resend({ data: { id } }),
     onSuccess: async (result) => {
       await refresh();
-      if (result.ok) toast.success("Mensagem reenviada ao WhatsApp.");
+      if (result.ok)
+        toast.success(`Mensagem aceita pelo caminho ${ROUTE_LABELS[result.route]}. A entrega aparece no histórico quando for confirmada.`);
       else toast.error(result.error ?? "Não foi possível reenviar.");
     },
     onError: async (e: Error) => {
@@ -533,10 +537,11 @@ function WhatsappPanel() {
   const schedules = list.data?.schedules ?? [];
   return (
     <section className="space-y-4 border-t pt-5">
-      {list.data && !list.data.configured && (
+      {list.data && !list.data.fallback && (
         <p className="border-l-2 border-warning pl-3 text-sm text-muted-foreground">
-          Configuração pendente: o envio pelo dispositivo conectado ainda não foi configurado. Você
-          já pode cadastrar os números; veja “Conectar dispositivo” nas Configurações.
+          {list.data.official
+            ? "A reserva (Z-API Omni) ainda não foi configurada: se o WhatsApp oficial falhar, a mensagem não terá outro caminho."
+            : "Nenhum caminho de envio está configurado. Você já pode cadastrar os números; veja “Caminhos de envio do WhatsApp” nas Configurações."}
         </p>
       )}
       <Button onClick={() => setForm(emptyForm())}>
@@ -619,11 +624,20 @@ function WhatsappPanel() {
                 </Badge>
               )}
             </div>
+            {s.occurrence?.officialError && (
+              <p className="text-xs break-words text-muted-foreground" data-testid="whatsapp-official-failure">
+                <span className="font-semibold">Principal (oficial) falhou:</span> {s.occurrence.officialError}{" "}
+                {DONE_STATUSES.includes(s.occurrence.status)
+                  ? "A mensagem seguiu pela reserva Z-API Omni."
+                  : "A reserva Z-API Omni assumiu este envio."}
+              </p>
+            )}
             {s.lastStatus && NOTICE_STATUSES.includes(s.lastStatus) && s.lastError && (
               <div className="space-y-2 text-xs">
                 <p
                   className={`break-words ${PROBLEM_STATUSES.includes(s.lastStatus) ? "text-destructive" : "text-muted-foreground"}`}
                 >
+                  {s.occurrence?.officialError ? <span className="font-semibold">Reserva: </span> : null}
                   {s.lastError}
                 </p>
                 {s.lastStatus === "unconfirmed" && s.occurrence?.status === "unconfirmed" && (
@@ -641,6 +655,24 @@ function WhatsappPanel() {
                     Reenviar
                   </Button>
                 )}
+              </div>
+            )}
+            {s.history.length > 0 && (
+              <div className="text-xs" data-testid="whatsapp-history">
+                <p className="font-semibold text-muted-foreground">Últimos envios</p>
+                <ul className="mt-1 space-y-1">
+                  {s.history.map((h) => (
+                    <li key={h.id} className="break-words text-muted-foreground">
+                      {formatDate(h.scheduledFor ?? h.createdAt)}
+                      {h.manual ? " (manual)" : ""} · {ROUTE_LABELS[h.route]} ·{" "}
+                      <span className={PROBLEM_STATUSES.includes(h.status) ? "text-destructive" : "text-foreground"}>
+                        {STATUS_LABELS[h.status] ?? h.status}
+                      </span>
+                      {h.officialError ? ` · oficial falhou: ${h.officialError}` : ""}
+                      {h.error ? ` · reserva: ${h.error}` : ""}
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
             <div className="flex flex-wrap gap-2 pt-1">

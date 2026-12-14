@@ -43,7 +43,7 @@ export function DashboardSettings() {
         <section aria-labelledby="whatsapp-settings-title" className="space-y-3 border-t pt-5">
           <div>
             <h2 id="whatsapp-settings-title" className="font-semibold">Mensagens de WhatsApp</h2>
-            <p className="text-xs text-muted-foreground">Dispositivo conectado, números cadastrados e envios automáticos</p>
+            <p className="text-xs text-muted-foreground">Caminho principal, reserva, números cadastrados e envios automáticos</p>
           </div>
           {open && <WhatsappDevice />}
           <WhatsappSchedules />

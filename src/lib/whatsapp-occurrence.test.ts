@@ -2,6 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_SEND_ATTEMPTS,
+  classifyMetaResponse,
   afterSend,
   classifySendResponse,
   planOccurrence,
@@ -82,5 +83,27 @@ describe("Resultado do envio pela Z-API", () => {
   it("reconhece o mesmo número com ou sem o nono dígito", () => {
     assert.equal(samePhone("5511958195475", "551158195475"), true);
     assert.equal(samePhone("5511958195475", "5511958195476"), false);
+  });
+});
+
+describe("Resultado do envio pelo WhatsApp oficial", () => {
+  it("só o identificador da mensagem conta como aceite", () => {
+    assert.deepEqual(classifyMetaResponse(200, { messages: [{ id: "wamid.1" }] }, ""), {
+      kind: "accepted", messageId: "wamid.1", queueId: null,
+    });
+    assert.equal(classifyMetaResponse(200, {}, "{}").kind, "unknown");
+  });
+  it("sem resposta ou com erro interno é ambíguo e não libera a reserva", () => {
+    for (const outcome of [classifyMetaResponse(null, null, ""), classifyMetaResponse(503, null, ""), classifyMetaResponse(408, null, "")])
+      assert.equal(outcome.kind, "unknown");
+  });
+  it("recusa clara (moeda 131042, fora das 24 horas 131047) é falha confirmada", () => {
+    const currency = classifyMetaResponse(400, { error: { code: 131042, error_data: { details: "account currency is not configured" } } }, "");
+    assert.equal(currency.kind, "rejected");
+    assert.equal(currency.kind === "rejected" && currency.code, 131042);
+    assert.match(currency.kind === "rejected" ? currency.detail : "", /moeda/);
+    const window = classifyMetaResponse(400, { error: { code: 131047, message: "Re-engagement" } }, "");
+    assert.match(window.kind === "rejected" ? window.detail : "", /24 horas/);
+    assert.equal(classifyMetaResponse(401, { type: "unauthorized" }, "unauthorized").kind, "rejected");
   });
 });
