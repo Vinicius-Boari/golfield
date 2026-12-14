@@ -36,7 +36,7 @@ type MessageUpdate = Database["public"]["Tables"]["whatsapp_messages"]["Update"]
 type EventRow = Database["public"]["Tables"]["whatsapp_webhook_events"]["Row"];
 
 const NOT_CONFIGURED =
-  "Configuração pendente: cadastre a instância da Z-API para ativar o envio pelo dispositivo conectado.";
+  "Configuração pendente: cadastre o canal do Z-API Omni para ativar o envio pelo dispositivo conectado.";
 const UNCONFIRMED =
   "A confirmar: o serviço de envio não respondeu se recebeu a mensagem. Para não duplicar, ela não é reenviada sozinha.";
 const DELIVERED_STATES = ["accepted", "sent", "delivered", "read"];

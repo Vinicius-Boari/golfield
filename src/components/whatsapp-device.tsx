@@ -15,8 +15,8 @@ export const whatsappDeviceKey = ["whatsapp-device"] as const;
 const QR_REFRESH_MS = 15_000;
 const QR_MAX_CALLS = 3;
 const SECRET_LABELS: Record<string, string> = {
-  ZAPI_INSTANCE_ID: "ID do canal",
-  ZAPI_SECRET_KEY: "Chave de API",
+  ZAPI_INSTANCE_ID: "ID do canal WhatsApp Web",
+  ZAPI_SECRET_KEY: "Secret Key do workspace (Chave de API)",
 };
 
 type Phase =
@@ -135,9 +135,9 @@ export function WhatsappDevice() {
 
       {data && !configured && (
         <div className="space-y-2 border-l-2 border-warning pl-4 text-sm">
-          <p className="font-medium">Falta cadastrar o canal da Z-API</p>
+          <p className="font-medium">Falta cadastrar o canal da Z-API Omni</p>
           <ol className="list-decimal space-y-1 pl-4 text-muted-foreground leading-relaxed">
-            <li>No painel da Z-API (app.omni.z-api.io), crie um canal WhatsApp Web para o número da empresa.</li>
+            <li>No painel da Z-API Omni (app.omni.z-api.io), crie um canal WhatsApp Web para o número da empresa.</li>
             <li>Abra o canal e copie o ID do canal.</li>
             <li>Em Segurança → Credenciais da API, gere a Chave de API.</li>
             <li>
@@ -167,6 +167,7 @@ export function WhatsappDevice() {
 
       {connected && (
         <p className="text-sm text-muted-foreground">
+          {data?.phone ? `Número conectado: +${data.phone}. ` : ""}
           {data?.smartphoneConnected
             ? "O aparelho está conectado e o celular está com internet."
             : "O aparelho está conectado, mas o celular parece estar sem internet: as mensagens podem atrasar até ele voltar."}
@@ -207,7 +208,7 @@ export function WhatsappDevice() {
           {phase.kind === "passkey" && (
             <p className="text-sm text-muted-foreground break-words">
               Este celular pede a Chave de Acesso do WhatsApp para conectar. Conclua a conexão pelo
-              painel da Z-API (app.omni.z-api.io), na página do canal, e depois toque em Atualizar aqui.
+              painel da Z-API Omni (app.omni.z-api.io), na página do canal, e depois toque em Atualizar aqui.
             </p>
           )}
           {phase.kind === "error" && <p className="text-sm text-destructive break-words">{phase.message}</p>}
@@ -222,7 +223,7 @@ export function WhatsappDevice() {
 
       {configured && prepareMutation.data && !prepareMutation.data.callbacks && (
         <p className="border-l-2 border-warning pl-3 text-xs text-muted-foreground">
-          Os avisos de entrega da Z-API ainda não foram ativados. As mensagens saem normalmente, mas
+          Os avisos de entrega da Z-API Omni ainda não foram ativados. As mensagens saem normalmente, mas
           o painel pode não mostrar “entregue” e “lida”.
         </p>
       )}

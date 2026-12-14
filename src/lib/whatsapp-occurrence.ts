@@ -32,17 +32,17 @@ export function classifySendResponse(
   text: string,
 ): SendOutcome {
   if (httpStatus === null)
-    return { kind: "unknown", detail: "A Z-API não respondeu a tempo ao pedido de envio." };
+    return { kind: "unknown", detail: "A Z-API Omni não respondeu a tempo ao pedido de envio." };
   const error = field(json, "error") ?? field(json, "message");
   if (httpStatus >= 200 && httpStatus < 300) {
     const messageId = field(json, "messageId") ?? field(json, "id");
     const queueId = field(json, "zaapId");
     if (messageId || queueId) return { kind: "accepted", messageId, queueId };
     if (error) return { kind: "rejected", detail: error, disconnected: isDisconnected(error) };
-    return { kind: "unknown", detail: "A Z-API respondeu sem confirmar o envio." };
+    return { kind: "unknown", detail: "A Z-API Omni respondeu sem confirmar o envio." };
   }
   if (httpStatus >= 500)
-    return { kind: "unknown", detail: `A Z-API respondeu com erro interno (${httpStatus}).` };
+    return { kind: "unknown", detail: `A Z-API Omni respondeu com erro interno (${httpStatus}).` };
   const detail = error ?? (text.trim().slice(0, 300) || `Envio recusado (${httpStatus}).`);
   return { kind: "rejected", detail, disconnected: isDisconnected(detail) };
 }

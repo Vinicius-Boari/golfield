@@ -54,17 +54,17 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 function httpError(answer: Answer) {
-  if (answer.status === null) return "Não foi possível falar com a Z-API agora. Tente novamente em instantes.";
+  if (answer.status === null) return "Não foi possível falar com a Z-API Omni agora. Tente novamente em instantes.";
   if (answer.status === 401)
-    return "A Z-API recusou a Chave de API. Confira ZAPI_SECRET_KEY (Segurança → Credenciais da API no painel da Z-API).";
+    return "A Z-API Omni recusou a Chave de API. Confira ZAPI_SECRET_KEY (Segurança → Credenciais da API no painel da Z-API Omni).";
   if (/ip_not_allowed/.test(answer.text))
-    return "A Z-API bloqueou este acesso pela Restrição de IP. Remova a restrição em Segurança, no painel da Z-API.";
-  if (answer.status === 404) return "A Z-API não encontrou este canal. Confira ZAPI_INSTANCE_ID.";
+    return "A Z-API Omni bloqueou este acesso pela Restrição de IP. Remova a restrição em Segurança, no painel da Z-API Omni.";
+  if (answer.status === 404) return "A Z-API Omni não encontrou este canal. Confira ZAPI_INSTANCE_ID.";
   if (/NEED_SIGN_ZAPI/.test(answer.text))
-    return "Este canal está sem assinatura ativa na Z-API. Ative a assinatura no painel da Z-API e tente de novo.";
+    return "Este canal está sem assinatura ativa na Z-API Omni. Ative a assinatura no painel da Z-API Omni e tente de novo.";
   if (/channel_type_not_enabled|IS_NOT_Z_API_WHATSAPP_CHANNEL/.test(answer.text))
-    return "Este canal da Z-API não é do tipo WhatsApp Web (QR Code). Crie um canal WhatsApp Web no painel da Z-API.";
-  return `A Z-API respondeu com erro (${answer.status}). Confira o canal no painel da Z-API.`;
+    return "Este canal da Z-API Omni não é do tipo WhatsApp Web (QR Code). Crie um canal WhatsApp Web no painel da Z-API Omni.";
+  return `A Z-API Omni respondeu com erro (${answer.status}). Confira o canal no painel da Z-API Omni.`;
 }
 
 export type ZapiStatus = { connected: boolean; smartphoneConnected: boolean; error: string | null };
@@ -79,6 +79,13 @@ export async function zapiStatus(): Promise<ZapiStatus> {
     smartphoneConnected: data["smartphoneConnected"] === true,
     error: null,
   };
+}
+
+/** Number linked to the channel, so the panel shows which WhatsApp sends the messages. */
+async function zapiLinkedPhone(): Promise<string | null> {
+  const answer = await call("/zapi/device", "GET");
+  const phone = record(answer.json)["phone"];
+  return answer.ok && typeof phone === "string" && /^\d{10,15}$/.test(phone) ? phone : null;
 }
 
 /** A disconnected channel refuses the send (422 CHANNEL_DISCONNECTED) instead of queueing it. */
@@ -120,9 +127,9 @@ export async function eventFingerprint(raw: string) {
 export async function deviceState() {
   const missing = zapiMissing();
   if (missing.length)
-    return { configured: false as const, missing, connected: false, smartphoneConnected: false, error: null };
+    return { configured: false as const, missing, connected: false, smartphoneConnected: false, error: null, phone: null };
   const status = await zapiStatus();
-  return { configured: true as const, missing, ...status };
+  return { configured: true as const, missing, ...status, phone: status.connected ? await zapiLinkedPhone() : null };
 }
 
 /** Registers this app's callback address on the channel once (delivery, status and connection events). */
@@ -160,5 +167,5 @@ export async function deviceQr() {
   const value = typeof raw === "string" && /^[A-Za-z0-9+/=]+$/.test(raw) ? `data:image/png;base64,${raw}` : raw;
   if (typeof value === "string" && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(value))
     return { ...empty, qr: value };
-  return { ...empty, error: "A Z-API não devolveu um QR Code. Tente gerar um novo em instantes." };
+  return { ...empty, error: "A Z-API Omni não devolveu um QR Code. Tente gerar um novo em instantes." };
 }
