@@ -1,6 +1,6 @@
 import { printOrders } from "@/lib/print-orders";
 import { displayBooleanValue, sheetValueFromDisplay } from "@/lib/boolean-labels";
-import { fieldSuggestions } from "@/lib/field-suggestions";
+import { earlierMonthTitles, fieldSuggestions } from "@/lib/field-suggestions";
 import { SuggestInput } from "@/components/suggest-input";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -11,7 +11,7 @@ import {
   validOrderRows,
   orderColumns,
 } from "@/lib/dashboard-view";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -787,6 +787,27 @@ function SheetDashboard({ sheetTitle }: { sheetTitle: string }) {
     queryFn: () => getSheetData({ data: { title: sheetTitle } }),
     refetchInterval: 30_000,
   });
+  // Field suggestions also draw on the month(s) just before this one.
+  const sheetsQuery = useQuery({ queryKey: ["sheets"], queryFn: () => listSheets() });
+  const earlierTitles = useMemo(
+    () =>
+      earlierMonthTitles(
+        sheetTitle,
+        (sheetsQuery.data?.sheets ?? []).map((sheet) => sheet.title),
+      ),
+    [sheetTitle, sheetsQuery.data],
+  );
+  const earlierMonths = useQueries({
+    queries: earlierTitles.map((title) => ({
+      queryKey: ["sheet", title],
+      queryFn: () => getSheetData({ data: { title } }),
+      staleTime: 5 * 60_000,
+    })),
+    combine: (results) =>
+      results.flatMap((result) =>
+        result.data ? [{ headers: result.data.headers, rows: result.data.rows }] : [],
+      ),
+  });
 
   if (dataQuery.isLoading) return <LoadingSkeleton />;
   if (dataQuery.error)
@@ -802,6 +823,7 @@ function SheetDashboard({ sheetTitle }: { sheetTitle: string }) {
       headers={dataQuery.data.headers}
       sourceHeaders={dataQuery.data.sourceHeaders}
       rows={dataQuery.data.rows}
+      earlierMonths={earlierMonths}
       sheetTitle={sheetTitle}
       lastUpdated={dataQuery.dataUpdatedAt}
       isFetching={dataQuery.isFetching}
@@ -814,6 +836,7 @@ function DashboardContent({
   headers,
   sourceHeaders,
   rows,
+  earlierMonths,
   sheetTitle,
   lastUpdated,
   isFetching,
@@ -822,13 +845,17 @@ function DashboardContent({
   headers: string[];
   sourceHeaders: string[];
   rows: Record<string, string>[];
+  earlierMonths: { headers: string[]; rows: Record<string, string>[] }[];
   sheetTitle: string;
   lastUpdated: number;
   isFetching: boolean;
   refetch: () => void;
 }) {
   const cols = useMemo(() => classifyColumns(headers, rows), [headers, rows]);
-  const suggestions = useMemo(() => fieldSuggestions(headers, rows), [headers, rows]);
+  const suggestions = useMemo(
+    () => fieldSuggestions(headers, rows, new Date(), earlierMonths),
+    [headers, rows, earlierMonths],
+  );
 
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});

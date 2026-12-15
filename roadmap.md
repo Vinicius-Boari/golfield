@@ -72,3 +72,5 @@
 - [x] Permitir escolher e salvar os meses de cada relatório automático; seleção obrigatória validada e cadastro conferido com meses reais, sem envio de WhatsApp.
 
 - [x] Campos com sugestões ao adicionar, editar e alterar em lote: LIBERADO e IMPRESSO (SIM/NÃO), OK, R. SEPARAÇÃO e as demais colunas úteis (CONFERÊNCIA, ENTREGADOR, ENVIO, TRANSPORTADORA, CLIENTE, datas de hoje), em dezembro e nos meses futuros.
+- [x] Listas em todas as colunas (VOLUME incluído), menos PEDIDO, NF, ENVIO DO P e ENTREGUE, considerando só os últimos 2 meses.
+- [x] Responder com ideias de automação para o site e a planilha.

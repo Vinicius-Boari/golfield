@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { matchSuggestions } from "@/lib/field-suggestions";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,7 @@ export function SuggestInput({
   "aria-label"?: string;
 }) {
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   // Until the person types, an already filled field still lists every option.
   const [typed, setTyped] = useState(false);
@@ -43,6 +44,7 @@ export function SuggestInput({
   return (
     <div className={cn("relative", wrapperClassName)}>
       <Input
+        ref={inputRef}
         role={options.length > 0 ? "combobox" : undefined}
         aria-label={ariaLabel}
         aria-expanded={options.length > 0 ? expanded : undefined}
@@ -55,9 +57,14 @@ export function SuggestInput({
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
         onBlur={() => {
-          setOpen(false);
-          setTyped(false);
-          setActive(-1);
+          // Close after the focus has settled: removing the list while focus is
+          // moving makes the dialog pull focus away from the field just clicked.
+          window.setTimeout(() => {
+            if (document.activeElement === inputRef.current) return;
+            setOpen(false);
+            setTyped(false);
+            setActive(-1);
+          }, 0);
         }}
         onChange={(event) => {
           onChange(event.target.value);
