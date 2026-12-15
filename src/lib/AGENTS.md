@@ -1,2 +1,3 @@
 - Order field suggestions live only in `field-suggestions.ts`; `SuggestInput` never restricts typed text.
 - Repeated PEDIDO/NF detection lives only in `order-duplicates.ts` and only warns: forms ask for a second click and never block saving, because repeated numbers can be legitimate.
+- Every function in `sheets.functions.ts` uses `requireDashboardAuth`: the login screen alone leaves the RPC endpoints open, so reads and writes fail closed without the session cookie.
