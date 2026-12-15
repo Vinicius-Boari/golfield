@@ -82,5 +82,5 @@
 
 - [x] Exigir o login do painel no servidor para ler e gravar pedidos — conferido: com login abre, sem login é recusado.
 - [x] Deixar a área "Filtros e pedidos" mais fácil de entender e mais intuitiva — conferido na tela grande e no celular.
-- [ ] Publicar o projeto depois disso.
+- [x] Publicar o projeto — publicação solicitada em 15/12/2026.
 - [x] Pedido "TESTE" de DEZEMBRO: não aparecia por não ter número em PEDIDO; linha apagada da planilha e aviso incluído nos formulários.
