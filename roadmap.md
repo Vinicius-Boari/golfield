@@ -79,3 +79,8 @@
 - [ ] Conferir a primeira criação automática em 01/01/2027 — aguarda a publicação pela usuária e a virada do mês.
 - [x] Avisar antes de salvar quando o PEDIDO ou a NF já existe no mês — conferido no painel ao adicionar e editar, sem salvar nada.
 - [x] Ao criar o mês novo, deixar à mostra no menu só o mês criado e o anterior — regra testada; troca real do menu só ocorre na virada do mês.
+
+- [x] Exigir o login do painel no servidor para ler e gravar pedidos — conferido: com login abre, sem login é recusado.
+- [x] Deixar a área "Filtros e pedidos" mais fácil de entender e mais intuitiva — conferido na tela grande e no celular.
+- [ ] Publicar o projeto depois disso.
+- [x] Pedido "TESTE" de DEZEMBRO: não aparecia por não ter número em PEDIDO; linha apagada da planilha e aviso incluído nos formulários.

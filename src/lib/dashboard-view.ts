@@ -24,6 +24,11 @@ export function validOrderRows(headers: string[], rows: Record<string, string>[]
   const columns = orderColumns(headers);
   return rows.filter((row) => columns.some((column) => /\d/.test((row[column] ?? "").trim())));
 }
+/** True when a filled form would be saved but never listed: its order column has no number. */
+export function orderHiddenWithoutNumber(headers: string[], values: Record<string, string>) {
+  const filled = headers.some((header) => (values[header] ?? "").trim() !== "");
+  return filled && validOrderRows(headers, [values]).length === 0;
+}
 export function filterDashboardRows(
   headers: string[],
   rows: Record<string, string>[],
