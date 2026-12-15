@@ -60,6 +60,11 @@ export function monthSummary(headers: string[], rows: Record<string, string>[]) 
   };
 }
 
+/** Only release counts belong in the middle Operations section of WhatsApp reports. */
+export function whatsappOperationSummary(headers: string[], rows: Record<string, string>[]) {
+  return { naoLiberados: rows.filter((row) => !orderStatus(headers, row).liberado).length };
+}
+
 /** Columns left blank in one order, as the panel marks them "Não preenchido". */
 export function blankColumns(headers: string[], row: Record<string, string>) {
   return headers.filter((header) => !(row[header] ?? "").trim()).map((header) => header.trim());

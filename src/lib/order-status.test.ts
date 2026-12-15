@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { blankColumns, monthSummary, orderStatus } from "./order-status";
+import { blankColumns, monthSummary, orderStatus, whatsappOperationSummary } from "./order-status";
 import { dashboardMetrics } from "./dashboard-view";
 
 const headers = ["PEDIDO", "NF", "ENVIO DO P", "LIBERADO", "CLIENTE", "IMPRESSO", "R. SEPARAÇÃO", "CONFERÊNCIA", "VOLUME", "ENTREGADOR", "ENVIO", "OK", "ENTREGUE", "TRANSPORTADORA"];
@@ -11,6 +11,12 @@ const open = order(["2109901", "", "10/12/2026", "TRUE", "S.L .SOUZA", "TRUE", "
 const fresh = order(["2130001", "", "15/12/2026", "", "NOVO", "", "", "", "", "", "", "", "", ""]);
 
 describe("situação do pedido na mensagem automática", () => {
+  it("a parte Operação conta apenas não liberados, independentemente de separação e conferência", () => {
+    const releasedWithoutCheck = { ...open, "R. SEPARAÇÃO": "", "CONFERÊNCIA": "" };
+    const notReleasedWithCheck = { ...fresh, LIBERADO: "FALSE", "R. SEPARAÇÃO": "MARCOS", "CONFERÊNCIA": "LEIA" };
+    assert.deepEqual(whatsappOperationSummary(headers, [delivered, releasedWithoutCheck, notReleasedWithCheck, fresh]), { naoLiberados: 2 });
+    assert.deepEqual(whatsappOperationSummary(headers, [delivered, releasedWithoutCheck]), { naoLiberados: 0 });
+  });
   it("pedido com data em ENTREGUE recebeu baixa e não tem pendência", () => {
     assert.deepEqual(orderStatus(headers, delivered), { entregue: true, liberado: true, pendencias: [] });
   });

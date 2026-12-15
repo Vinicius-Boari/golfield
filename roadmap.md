@@ -1,5 +1,7 @@
 # Chat de IA no GolField
 
+- [x] Alterar somente a parte central "Operação" da mensagem automática para mostrar pedidos não liberados, preservando o resumo e os destaques — contagem testada; nenhuma mensagem real enviada.
+
 - [x] Envio de WhatsApp com o oficial como principal e o Z-API Omni como reserva após falha confirmada; 99 testes passaram com provedores simulados, nenhuma mensagem real enviada.
 - [ ] Confirmar um envio real pelos dois caminhos — aguarda a publicação pela usuária (o agendador roda na versão publicada) e a troca da Chave de API do Omni exposta em capturas.
 
