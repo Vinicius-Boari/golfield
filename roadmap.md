@@ -70,3 +70,5 @@
 - [ ] Confirmar um relatório da IA chegando no WhatsApp — aguarda publicação da correção e aprovação do texto-base pelo WhatsApp ou conversa nas últimas 24 horas.
 
 - [x] Permitir escolher e salvar os meses de cada relatório automático; seleção obrigatória validada e cadastro conferido com meses reais, sem envio de WhatsApp.
+
+- [x] Campos com sugestões ao adicionar, editar e alterar em lote: LIBERADO e IMPRESSO (SIM/NÃO), OK, R. SEPARAÇÃO e as demais colunas úteis (CONFERÊNCIA, ENTREGADOR, ENVIO, TRANSPORTADORA, CLIENTE, datas de hoje), em dezembro e nos meses futuros.

@@ -1,5 +1,7 @@
 import { printOrders } from "@/lib/print-orders";
 import { displayBooleanValue, sheetValueFromDisplay } from "@/lib/boolean-labels";
+import { fieldSuggestions } from "@/lib/field-suggestions";
+import { SuggestInput } from "@/components/suggest-input";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboardSession, validateDashboardLogin } from "@/lib/dashboard-login.functions";
@@ -826,6 +828,7 @@ function DashboardContent({
   refetch: () => void;
 }) {
   const cols = useMemo(() => classifyColumns(headers, rows), [headers, rows]);
+  const suggestions = useMemo(() => fieldSuggestions(headers, rows), [headers, rows]);
 
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<string, string>>({});
@@ -1293,6 +1296,7 @@ function DashboardContent({
               sheetTitle={sheetTitle}
               headers={headers}
               sourceHeaders={sourceHeaders}
+              suggestions={suggestions}
               onAdded={refetch}
             />
 
@@ -1383,6 +1387,7 @@ function DashboardContent({
             sheetTitle={sheetTitle}
             headers={headers}
             sourceHeaders={sourceHeaders}
+            suggestions={suggestions}
             rows={rows.filter((r) => selectedRows.has(r.__rowIndex ?? ""))}
             onClear={() => setSelectedRows(new Set())}
             onSaved={refetch}
@@ -1462,6 +1467,7 @@ function DashboardContent({
                             sheetTitle={sheetTitle}
                             headers={headers}
                             sourceHeaders={sourceHeaders}
+                            suggestions={suggestions}
                             row={row}
                             onSaved={refetch}
                           />
@@ -1485,6 +1491,7 @@ function DashboardContent({
                             sheetTitle={sheetTitle}
                             headers={headers}
                             sourceHeaders={sourceHeaders}
+                            suggestions={suggestions}
                             row={row}
                             onSaved={refetch}
                           />
@@ -1684,11 +1691,13 @@ function AddRecordButton({
   sheetTitle,
   headers,
   sourceHeaders,
+  suggestions,
   onAdded,
 }: {
   sheetTitle: string;
   headers: string[];
   sourceHeaders: string[];
+  suggestions: Record<string, string[]>;
   onAdded: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -1741,9 +1750,11 @@ function AddRecordButton({
             {headers.map((h) => (
               <div key={h} className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">{h}</label>
-                <Input
+                <SuggestInput
+                  aria-label={h}
+                  options={suggestions[h] ?? []}
                   value={values[h] ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, [h]: e.target.value }))}
+                  onChange={(value) => setValues((v) => ({ ...v, [h]: value }))}
                   className="h-9"
                 />
               </div>
@@ -1785,12 +1796,14 @@ function EditRecordButton({
   sheetTitle,
   headers,
   sourceHeaders,
+  suggestions,
   row,
   onSaved,
 }: {
   sheetTitle: string;
   headers: string[];
   sourceHeaders: string[];
+  suggestions: Record<string, string[]>;
   row: Record<string, string> & { __rowIndex?: string };
   onSaved: () => void;
 }) {
@@ -1854,9 +1867,11 @@ function EditRecordButton({
             {headers.map((h) => (
               <div key={h} className="space-y-1.5">
                 <label className="text-xs font-medium text-muted-foreground">{h}</label>
-                <Input
+                <SuggestInput
+                  aria-label={h}
+                  options={suggestions[h] ?? []}
                   value={values[h] ?? ""}
-                  onChange={(e) => setValues((v) => ({ ...v, [h]: e.target.value }))}
+                  onChange={(value) => setValues((v) => ({ ...v, [h]: value }))}
                   className="h-9"
                 />
               </div>
@@ -1934,6 +1949,7 @@ function BulkEditBar({
   sheetTitle,
   headers,
   sourceHeaders,
+  suggestions,
   rows,
   onClear,
   onSaved,
@@ -1941,6 +1957,7 @@ function BulkEditBar({
   sheetTitle: string;
   headers: string[];
   sourceHeaders: string[];
+  suggestions: Record<string, string[]>;
   rows: (Record<string, string> & { __rowIndex?: string })[];
   onClear: () => void;
   onSaved: () => void;
@@ -1988,12 +2005,14 @@ function BulkEditBar({
         ))}
       </select>
       <span className="text-sm text-muted-foreground">como</span>
-      <Input
+      <SuggestInput
         aria-label="Novo valor"
+        options={suggestions[column] ?? []}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={setValue}
         placeholder="ex.: SIM, NÃO, OK…"
-        className="h-8 w-full sm:w-44"
+        className="h-8"
+        wrapperClassName="w-full sm:w-44"
       />
       <Button
         size="sm"
