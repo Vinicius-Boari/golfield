@@ -1,1 +1,2 @@
 - Order field suggestions live only in `field-suggestions.ts`; `SuggestInput` never restricts typed text.
+- Repeated PEDIDO/NF detection lives only in `order-duplicates.ts` and only warns: forms ask for a second click and never block saving, because repeated numbers can be legitimate.
