@@ -250,9 +250,6 @@ export const scheduleSchema = z
     },
   )
   .superRefine((v, ctx) => {
-    if (v.mode === "ai" && !v.selectedSheets.length) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Escolha pelo menos um mês para o relatório da IA.", path: ["selectedSheets"] });
-    }
     const hasStart = !!v.windowStart;
     const hasEnd = !!v.windowEnd;
     if (hasStart !== hasEnd) {

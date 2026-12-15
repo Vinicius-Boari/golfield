@@ -1,3 +1,4 @@
 - Order field suggestions live only in `field-suggestions.ts`; `SuggestInput` never restricts typed text.
 - Repeated PEDIDO/NF detection lives only in `order-duplicates.ts` and only warns: forms ask for a second click and never block saving, because repeated numbers can be legitimate.
 - Every function in `sheets.functions.ts` uses `requireDashboardAuth`: the login screen alone leaves the RPC endpoints open, so reads and writes fail closed without the session cookie.
+- `whatsapp-report.server.ts` picks the tab with `latestMonthTitle` and sends the model totals and per-order open items from `order-status.ts`; the model must never infer status from raw cells, because it once reported delivered orders (date in ENTREGUE) as pending.

@@ -132,8 +132,8 @@ describe("Mensagens programadas de WhatsApp", () => {
     assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", intervalValue: 5, intervalUnit: "minutes" }).success, false);
     assert.equal(scheduleSchema.safeParse({ ...base, mode: "fixed", intervalValue: 5, intervalUnit: "minutes" }).success, true);
   });
-  test("cada relatório da IA exige meses escolhidos, sem afetar mensagens fixas", () => {
-    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", selectedSheets: [] }).success, false);
+  test("o relatório da IA não depende de meses escolhidos: usa sempre o mês mais recente", () => {
+    assert.equal(scheduleSchema.safeParse({ ...base, mode: "ai", selectedSheets: [] }).success, true);
     assert.deepEqual(scheduleSchema.parse({ ...base, mode: "ai", selectedSheets: ["NOVEMBRO", "DEZEMBRO", "NOVEMBRO"] }).selectedSheets, ["NOVEMBRO", "DEZEMBRO"]);
     assert.equal(scheduleSchema.safeParse({ ...base, mode: "fixed", selectedSheets: [] }).success, true);
   });

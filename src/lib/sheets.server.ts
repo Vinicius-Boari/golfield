@@ -64,7 +64,8 @@ async function cachedJSON(key: string, url: string, label: string) {
   }
 }
 
-export async function fetchSheets() {
+export async function fetchSheets(force = false) {
+  if (force) cache.delete("list");
   const raw = await cachedJSON(
     "list",
     `${GATEWAY}/spreadsheets/${SPREADSHEET_ID}?fields=sheets.properties,properties.title`,

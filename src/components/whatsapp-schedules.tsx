@@ -36,7 +36,6 @@ import {
 import {
   deleteWhatsappSchedule,
   listWhatsappSchedules,
-  listWhatsappReportSheets,
   resendWhatsappMessage,
   saveWhatsappSchedule,
   sendWhatsappScheduleNow,
@@ -157,7 +156,6 @@ export function WhatsappSchedules() {
 function WhatsappPanel() {
   const qc = useQueryClient();
   const fetchList = useServerFn(listWhatsappSchedules);
-  const fetchMonths = useServerFn(listWhatsappReportSheets);
   const save = useServerFn(saveWhatsappSchedule);
   const remove = useServerFn(deleteWhatsappSchedule);
   const toggle = useServerFn(setWhatsappScheduleActive);
@@ -166,7 +164,6 @@ function WhatsappPanel() {
   const [form, setForm] = useState<FormState | null>(null);
   const [removing, setRemoving] = useState<Schedule | null>(null);
   const list = useQuery({ queryKey, queryFn: () => fetchList(), refetchInterval: 30_000 });
-  const months = useQuery({ queryKey: ["whatsapp-report-sheets"], queryFn: () => fetchMonths(), enabled: form?.mode === "ai" });
   const refresh = () => qc.invalidateQueries({ queryKey });
 
   const saveMutation = useMutation({
@@ -361,21 +358,10 @@ function WhatsappPanel() {
           </p>
         </div>
         {form.mode === "ai" && (
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-medium">Meses do relatório</legend>
-            <p className="text-xs text-muted-foreground">Marque um ou mais meses. A IA consultará somente essa seleção em cada envio.</p>
-            {months.isPending && <p className="text-sm text-muted-foreground">Carregando meses…</p>}
-            {months.isError && <div className="text-sm text-destructive">Não foi possível carregar os meses. <Button type="button" variant="outline" size="sm" onClick={() => months.refetch()}>Tentar novamente</Button></div>}
-            <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto rounded-md border border-border p-3">
-              {[...new Set([...(months.data?.sheets.map((sheet) => sheet.title) ?? []), ...form.selectedSheets])].map((title) => (
-                <label key={title} className="flex items-center gap-2 text-sm min-w-0">
-                  <input type="checkbox" className="size-4 shrink-0 accent-primary" checked={form.selectedSheets.includes(title)} onChange={(event) => set({ selectedSheets: event.target.checked ? [...form.selectedSheets, title] : form.selectedSheets.filter((selected) => selected !== title) })} />
-                  <span className="break-words">{title}{months.data && !months.data.sheets.some((sheet) => sheet.title === title) ? " (indisponível)" : ""}</span>
-                </label>
-              ))}
-            </div>
-            {!form.selectedSheets.length && <p className="text-xs text-muted-foreground">Escolha pelo menos um mês para salvar o relatório.</p>}
-          </fieldset>
+          <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            A cada envio a IA lê de novo a planilha do <strong>mês mais recente</strong>, do jeito que
+            ela estiver naquele momento. Pedidos com data em ENTREGUE já contam como baixados.
+          </p>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
@@ -576,7 +562,7 @@ function WhatsappPanel() {
                   <Sparkles className="mr-1 inline size-3.5 text-primary" />
                   <span className="font-semibold">Contexto para a IA:</span> {s.message}
                 </p>
-                <p className="text-xs text-muted-foreground">Meses: {s.selectedSheets.length ? s.selectedSheets.join(", ") : "Nenhum selecionado — edite para escolher antes do próximo envio."}</p>
+                <p className="text-xs text-muted-foreground">Mês analisado: sempre o mais recente, relido a cada envio.</p>
                 {s.lastReport && (
                   <div className="border-l-2 border-border pl-3 text-muted-foreground whitespace-pre-wrap line-clamp-6">
                     <p className="font-bold text-foreground">{AUTOMATIC_MESSAGE_HEADER}</p>

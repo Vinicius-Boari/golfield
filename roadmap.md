@@ -84,3 +84,7 @@
 - [x] Deixar a área "Filtros e pedidos" mais fácil de entender e mais intuitiva — conferido na tela grande e no celular.
 - [x] Publicar o projeto — publicação solicitada em 15/12/2026.
 - [x] Pedido "TESTE" de DEZEMBRO: não aparecia por não ter número em PEDIDO; linha apagada da planilha e aviso incluído nos formulários.
+
+- [x] Mensagem automática da IA: reconhecer as baixas (data em ENTREGUE) e calcular no sistema o que falta em cada pedido — relatório real de dezembro gerado sem enviar: 106 entregues, só pedidos em aberto citados.
+- [x] Mensagem automática da IA: analisar sempre a planilha do mês mais recente, relida a cada envio — regra testada.
+- [ ] Conferir a próxima mensagem automática real — aguarda a publicação pela usuária.

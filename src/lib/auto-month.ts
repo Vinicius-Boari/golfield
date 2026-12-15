@@ -54,3 +54,38 @@ export function planAutoMonth(now: Date, titles: string[]): AutoMonthPlan {
   // A tab with this name from an earlier year keeps its orders: the new one carries the year.
   return { ...base, title: sameNameTabs.length > 0 ? `${name} ${year}` : name, sameNameTabs };
 }
+
+/**
+ * The tab of the most recent month up to `now` (Brasília): the automatic reports always read it.
+ * A tab without a year is skipped when the month before it sits later in the spreadsheet,
+ * because that makes it last year's tab with the same name.
+ */
+export function latestMonthTitle(now: Date, titles: string[]): string | null {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+  }).formatToParts(now);
+  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value ?? "0");
+  const year = part("year");
+  const month = part("month") - 1;
+  const yearOf = (title: string) => words(title).find((word) => /^\d{4}$/.test(word));
+  for (let back = 0; back < 12; back++) {
+    const index = (((month - back) % 12) + 12) % 12;
+    const name = plain(MONTHS[index] ?? "");
+    const before = plain(MONTHS[(index + 11) % 12] ?? "");
+    const wantedYear = String(month - back < 0 ? year - 1 : year);
+    const named = titles.filter((title) => words(title).includes(name));
+    const dated = named.find((title) => yearOf(title) === wantedYear);
+    if (dated) return dated;
+    const open = named
+      .filter((title) => !yearOf(title))
+      .reverse()
+      .find(
+        (title) =>
+          !titles.slice(titles.indexOf(title) + 1).some((other) => words(other).includes(before)),
+      );
+    if (open) return open;
+  }
+  return null;
+}

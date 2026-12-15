@@ -86,14 +86,24 @@ export function filterDashboardRows(
   return result;
 }
 
+/** A delivery cell counts as done when it holds anything but a "no": December keeps the delivery date there. */
+export function isDelivered(value: string | undefined) {
+  const token = (value ?? "").trim().toUpperCase();
+  return token !== "" && !["FALSE", "FALSO", "NÃO", "NAO", "NO", "-"].includes(token);
+}
+/** The column that records the delivery: ENTREGUE, or OK in the months that never had it. */
+export function deliveredColumn(headers: string[]) {
+  return (
+    headers.find((h) => h.toUpperCase().trim() === "ENTREGUE") ??
+    headers.find((h) => h.toUpperCase().trim() === "OK")
+  );
+}
 export function dashboardMetrics(headers: string[], rows: Record<string, string>[]) {
   rows = validOrderRows(headers, rows);
   const cols = classifyColumns(headers, rows);
   const statusCol =
     headers.find((h) => /status|ok|liberad|conferenc/i.test(h)) ?? cols.categoricalCols[0];
-  const deliveredCol =
-    headers.find((h) => h.toUpperCase().trim() === "ENTREGUE") ??
-    headers.find((h) => h.toUpperCase().trim() === "OK");
+  const deliveredCol = deliveredColumn(headers);
   const liberado = rows.filter((r) =>
     ["TRUE", "VERDADEIRO", "OK", "SIM"].includes((r[statusCol ?? ""] ?? "").toUpperCase().trim()),
   ).length;
@@ -101,12 +111,6 @@ export function dashboardMetrics(headers: string[], rows: Record<string, string>
     total: rows.length,
     liberado,
     naoLiberado: rows.length - liberado,
-    entregue: deliveredCol
-      ? rows.filter((r) =>
-          ["OK", "SIM", "TRUE", "VERDADEIRO"].includes(
-            (r[deliveredCol] ?? "").toUpperCase().trim(),
-          ),
-        ).length
-      : 0,
+    entregue: deliveredCol ? rows.filter((r) => isDelivered(r[deliveredCol])).length : 0,
   };
 }

@@ -6,6 +6,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { getDashboardSession, validateDashboardLogin } from "@/lib/dashboard-login.functions";
 import {
+  dashboardMetrics,
   dashboardViewSchema,
   filterDashboardRows,
   validOrderRows,
@@ -1081,24 +1082,10 @@ function DashboardContent({
     ? new Set(filtered.map((r) => (r[cols.categoricalCols[0]] ?? "").trim()).filter(Boolean)).size
     : null;
 
-  const statusCol =
-    headers.find((h) => /status|ok|liberad|conferenc/i.test(h)) ?? cols.categoricalCols[0];
-  const deliveredCol =
-    headers.find((h) => h.toUpperCase().trim() === "ENTREGUE") ??
-    headers.find((h) => h.toUpperCase().trim() === "OK");
-
-  const countLiberados = filtered.filter((r) => {
-    const val = (r[statusCol] ?? "").toUpperCase().trim();
-    return val === "TRUE" || val === "VERDADEIRO" || val === "OK" || val === "SIM";
-  }).length;
-
-  const countOk = deliveredCol
-    ? filtered.filter((r) =>
-        ["OK", "SIM", "TRUE", "VERDADEIRO"].includes(
-          (r[deliveredCol] ?? "").toUpperCase().trim(),
-        ),
-      ).length
-    : 0;
+  // Same counters the chat and the automatic messages use, on the filtered orders.
+  const metrics = dashboardMetrics(headers, filtered);
+  const countLiberados = metrics.liberado;
+  const countOk = metrics.entregue;
 
   const countNaoLiberados = filtered.length - countLiberados;
   const completion = filtered.length ? Math.round((countLiberados / filtered.length) * 100) : 0;
