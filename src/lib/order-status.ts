@@ -40,8 +40,6 @@ export function orderStatus(headers: string[], row: Record<string, string>): Ord
 export function monthSummary(headers: string[], rows: Record<string, string>[]) {
   const all = rows.map((row) => orderStatus(headers, row));
   const open = all.filter((status) => !status.entregue);
-  const missing = (text: string) =>
-    open.filter((status) => status.pendencias.some((item) => item.startsWith(text))).length;
   return {
     totalDePedidos: all.length,
     liberados: all.filter((status) => status.liberado).length,
@@ -49,8 +47,20 @@ export function monthSummary(headers: string[], rows: Record<string, string>[]) 
     entreguesComBaixa: all.length - open.length,
     aguardandoBaixaDeEntrega: open.length,
     liberadosAguardandoBaixa: open.filter((status) => status.liberado).length,
-    semResponsavelPelaSeparacao: missing("sem responsável"),
-    semConferencia: missing("sem conferência"),
-    naoImpressos: missing("não impresso"),
+    // Same count the panel shows as "Não preenchido": every order, delivered or not.
+    emBrancoPorColuna: Object.fromEntries(
+      headers.map((header) => {
+        const blank = rows.map((row, index) => ({ row, status: all[index] })).filter(({ row }) => !(row[header] ?? "").trim());
+        return [
+          header.trim(),
+          { total: blank.length, jaEntregues: blank.filter(({ status }) => status?.entregue).length },
+        ];
+      }),
+    ),
   };
+}
+
+/** Columns left blank in one order, as the panel marks them "Não preenchido". */
+export function blankColumns(headers: string[], row: Record<string, string>) {
+  return headers.filter((header) => !(row[header] ?? "").trim()).map((header) => header.trim());
 }

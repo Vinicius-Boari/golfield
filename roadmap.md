@@ -88,3 +88,4 @@
 - [x] Mensagem automática da IA: reconhecer as baixas (data em ENTREGUE) e calcular no sistema o que falta em cada pedido — relatório real de dezembro gerado sem enviar: 106 entregues, só pedidos em aberto citados.
 - [x] Mensagem automática da IA: analisar sempre a planilha do mês mais recente, relida a cada envio — regra testada.
 - [ ] Conferir a próxima mensagem automática real — aguarda a publicação pela usuária.
+- [x] Mensagem automática: contar toda coluna em branco como o painel ("Não preenchido"), inclusive em pedidos já entregues — relatório de teste: 34 sem conferência, igual à planilha.

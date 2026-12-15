@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { monthSummary, orderStatus } from "./order-status";
+import { blankColumns, monthSummary, orderStatus } from "./order-status";
 import { dashboardMetrics } from "./dashboard-view";
 
 const headers = ["PEDIDO", "NF", "ENVIO DO P", "LIBERADO", "CLIENTE", "IMPRESSO", "R. SEPARAÇÃO", "CONFERÊNCIA", "VOLUME", "ENTREGADOR", "ENVIO", "OK", "ENTREGUE", "TRANSPORTADORA"];
@@ -33,6 +33,12 @@ describe("situação do pedido na mensagem automática", () => {
     assert.equal(summary.entreguesComBaixa, 1);
     assert.equal(summary.aguardandoBaixaDeEntrega, 2);
     assert.equal(summary.liberadosAguardandoBaixa, 1);
-    assert.equal(summary.semConferencia, 1);
+  });
+  it("conta toda coluna em branco, inclusive em pedido já entregue", () => {
+    const deliveredNoCheck = { ...delivered, PEDIDO: "2090001", "CONFERÊNCIA": "" };
+    const summary = monthSummary(headers, [delivered, deliveredNoCheck, open, fresh]);
+    assert.deepEqual(summary.emBrancoPorColuna["CONFERÊNCIA"], { total: 2, jaEntregues: 1 });
+    assert.deepEqual(summary.emBrancoPorColuna["PEDIDO"], { total: 0, jaEntregues: 0 });
+    assert.ok(blankColumns(headers, deliveredNoCheck).includes("CONFERÊNCIA"));
   });
 });
