@@ -1,0 +1,1 @@
+- Order field suggestions live only in `field-suggestions.ts`; `SuggestInput` never restricts typed text.
