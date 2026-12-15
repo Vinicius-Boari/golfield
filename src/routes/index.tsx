@@ -64,13 +64,20 @@ import {
 import {
   getSheetData,
   listSheets,
+  getLatestAutoMonth,
   appendSheetRow,
   updateSheetRow,
   createSheetMonth,
 } from "@/lib/sheets.functions";
 import { MONTH_HEADERS, monthSchema } from "@/lib/sheet-month";
 import { dashboardColumnOrder } from "@/lib/dashboard-column-order";
-import { removeDashboardTab, restoreDashboardTab, visibleTabTitles } from "@/lib/dashboard-tabs";
+import { findDuplicateOrders, type DuplicateOrder } from "@/lib/order-duplicates";
+import {
+  removeDashboardTab,
+  restoreDashboardTab,
+  tabsForNewMonth,
+  visibleTabTitles,
+} from "@/lib/dashboard-tabs";
 import {
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
@@ -295,6 +302,43 @@ function DashboardPage() {
           visibleTitles.indexOf(b.title.toUpperCase().trim()),
       );
   }, [sheetsQuery.data, isAuthenticated, visibleTitles]);
+
+  const autoMonthQuery = useQuery({
+    queryKey: ["auto-month"],
+    queryFn: () => getLatestAutoMonth(),
+    refetchInterval: 10 * 60_000,
+    enabled: isAuthenticated,
+  });
+  // When the panel opens a new month by itself, each browser switches its menu once
+  // to that month plus the one before it; later choices of the person are kept.
+  useEffect(() => {
+    const sheets = sheetsQuery.data?.sheets;
+    const latest = autoMonthQuery.data?.[0];
+    if (!sheets || !latest) return;
+    if (localStorage.getItem("auto_month_applied") === latest.period) return;
+    const sheet = sheets.find(
+      (item) => item.title.toUpperCase().trim() === latest.title.toUpperCase().trim(),
+    );
+    if (!sheet) return;
+    let savedHidden: string[] = [];
+    try {
+      const raw: unknown = JSON.parse(localStorage.getItem("hidden_tabs") ?? "[]");
+      if (Array.isArray(raw)) savedHidden = raw.filter((value) => typeof value === "string");
+    } catch {
+      /* Ignore invalid saved tab preferences. */
+    }
+    const next = tabsForNewMonth(
+      sheet.title,
+      sheets.map((item) => item.title),
+      savedHidden,
+    );
+    setExtraTabs(next.extraTabs);
+    setHiddenTabs(next.hiddenTabs);
+    localStorage.setItem("extra_tabs", JSON.stringify(next.extraTabs));
+    localStorage.setItem("hidden_tabs", JSON.stringify(next.hiddenTabs));
+    localStorage.setItem("auto_month_applied", latest.period);
+    setActiveSheet(sheet.title);
+  }, [autoMonthQuery.data, sheetsQuery.data]);
 
   const addExtraTab = (title: string) => {
     const up = title.toUpperCase().trim();
@@ -1324,6 +1368,7 @@ function DashboardContent({
               headers={headers}
               sourceHeaders={sourceHeaders}
               suggestions={suggestions}
+              rows={rows}
               onAdded={refetch}
             />
 
@@ -1495,6 +1540,7 @@ function DashboardContent({
                             headers={headers}
                             sourceHeaders={sourceHeaders}
                             suggestions={suggestions}
+                            rows={rows}
                             row={row}
                             onSaved={refetch}
                           />
@@ -1519,6 +1565,7 @@ function DashboardContent({
                             headers={headers}
                             sourceHeaders={sourceHeaders}
                             suggestions={suggestions}
+                            rows={rows}
                             row={row}
                             onSaved={refetch}
                           />
@@ -1714,22 +1761,65 @@ function LoadingSkeleton() {
   );
 }
 
+/** Tells, before saving, that the typed order number or NF is already in the month. */
+function DuplicateWarning({
+  duplicates,
+  confirming,
+}: {
+  duplicates: DuplicateOrder[];
+  confirming: boolean;
+}) {
+  if (duplicates.length === 0) return null;
+  return (
+    <div
+      role="alert"
+      className="sm:col-span-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-foreground"
+    >
+      <p className="font-medium">Atenção: número repetido neste mês</p>
+      <ul className="mt-1 space-y-0.5">
+        {duplicates.map((item) => (
+          <li key={item.column}>
+            {item.column} {item.value} já está na{" "}
+            {item.lines.length > 1 ? "linhas" : "linha"} {item.lines.slice(0, 5).join(", ")}
+            {item.lines.length > 5 ? "…" : ""}
+            {item.client ? ` (${item.client})` : ""}.
+          </li>
+        ))}
+      </ul>
+      {confirming && (
+        <p className="mt-1 font-medium">
+          Nada foi salvo ainda. Confira o número ou clique de novo para salvar mesmo assim.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function AddRecordButton({
   sheetTitle,
   headers,
   sourceHeaders,
   suggestions,
+  rows,
   onAdded,
 }: {
   sheetTitle: string;
   headers: string[];
   sourceHeaders: string[];
   suggestions: Record<string, string[]>;
+  rows: Record<string, string>[];
   onAdded: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const qc = useQueryClient();
+  const duplicates = useMemo(
+    () => (open ? findDuplicateOrders(headers, rows, values) : []),
+    [open, headers, rows, values],
+  );
+  const duplicateKey = JSON.stringify(duplicates);
+  // The repeated numbers the person already saw and chose to save anyway.
+  const [acknowledged, setAcknowledged] = useState("");
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -1770,6 +1860,10 @@ function AddRecordButton({
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (duplicates.length > 0 && acknowledged !== duplicateKey) {
+                setAcknowledged(duplicateKey);
+                return;
+              }
               mutation.mutate();
             }}
             className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2"
@@ -1786,6 +1880,11 @@ function AddRecordButton({
                 />
               </div>
             ))}
+
+            <DuplicateWarning
+              duplicates={duplicates}
+              confirming={duplicates.length > 0 && acknowledged === duplicateKey}
+            />
 
             <DialogFooter className="sm:col-span-2 mt-4 gap-2">
               <Button
@@ -1807,7 +1906,10 @@ function AddRecordButton({
                   </>
                 ) : (
                   <>
-                    <Plus className="h-3.5 w-3.5 mr-1" /> Adicionar à planilha
+                    <Plus className="h-3.5 w-3.5 mr-1" />{" "}
+                    {duplicates.length > 0 && acknowledged === duplicateKey
+                      ? "Adicionar mesmo assim"
+                      : "Adicionar à planilha"}
                   </>
                 )}
               </Button>
@@ -1824,6 +1926,7 @@ function EditRecordButton({
   headers,
   sourceHeaders,
   suggestions,
+  rows,
   row,
   onSaved,
 }: {
@@ -1831,6 +1934,7 @@ function EditRecordButton({
   headers: string[];
   sourceHeaders: string[];
   suggestions: Record<string, string[]>;
+  rows: Record<string, string>[];
   row: Record<string, string> & { __rowIndex?: string };
   onSaved: () => void;
 }) {
@@ -1838,6 +1942,12 @@ function EditRecordButton({
   const [values, setValues] = useState<Record<string, string>>({});
   const qc = useQueryClient();
   const rowIndex = Number(row.__rowIndex);
+  const duplicates = useMemo(
+    () => (open ? findDuplicateOrders(headers, rows, values, row.__rowIndex) : []),
+    [open, headers, rows, values, row.__rowIndex],
+  );
+  const duplicateKey = JSON.stringify(duplicates);
+  const [acknowledged, setAcknowledged] = useState("");
 
   const openDialog = () => {
     const init: Record<string, string> = {};
@@ -1887,6 +1997,10 @@ function EditRecordButton({
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (duplicates.length > 0 && acknowledged !== duplicateKey) {
+                setAcknowledged(duplicateKey);
+                return;
+              }
               mutation.mutate();
             }}
             className="grid grid-cols-1 sm:grid-cols-2 gap-3 py-2"
@@ -1903,6 +2017,11 @@ function EditRecordButton({
                 />
               </div>
             ))}
+
+            <DuplicateWarning
+              duplicates={duplicates}
+              confirming={duplicates.length > 0 && acknowledged === duplicateKey}
+            />
 
             <DialogFooter className="sm:col-span-2 mt-4 gap-2">
               <Button
@@ -1924,7 +2043,10 @@ function EditRecordButton({
                   </>
                 ) : (
                   <>
-                    <Pencil className="h-3.5 w-3.5 mr-1" /> Salvar alterações
+                    <Pencil className="h-3.5 w-3.5 mr-1" />{" "}
+                    {duplicates.length > 0 && acknowledged === duplicateKey
+                      ? "Salvar mesmo assim"
+                      : "Salvar alterações"}
                   </>
                 )}
               </Button>

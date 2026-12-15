@@ -85,6 +85,13 @@
       "when": 1797260959927,
       "tag": "0011_whatsapp_official_first_with_fallback",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797341854948,
+      "tag": "0012_auto_months",
+      "breakpoints": true
     }
   ]
 }

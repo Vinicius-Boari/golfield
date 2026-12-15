@@ -15,6 +15,7 @@ import { Route as ChatRouteRouteImport } from './routes/chat/route'
 import { Route as ApiChatRouteImport } from './routes/api.chat'
 import { Route as ChatIndexRouteImport } from './routes/chat/index'
 import { Route as ChatThreadIdRouteImport } from './routes/chat/$threadId'
+import { Route as ApiPublicSheetsNewMonthRouteImport } from './routes/api/public/sheets/new-month'
 import { Route as ApiPublicWhatsappTickRouteImport } from './routes/api/public/whatsapp/tick'
 import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 import { Route as ApiPublicWhatsappZapiKeyRouteImport } from './routes/api/public/whatsapp/zapi/$key'
@@ -49,6 +50,11 @@ const ChatThreadIdRoute = ChatThreadIdRouteImport.update({
   path: '/$threadId',
   getParentRoute: () => ChatRouteRoute,
 } as any)
+const ApiPublicSheetsNewMonthRoute = ApiPublicSheetsNewMonthRouteImport.update({
+  id: '/api/public/sheets/new-month',
+  path: '/api/public/sheets/new-month',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWhatsappTickRoute = ApiPublicWhatsappTickRouteImport.update({
   id: '/api/public/whatsapp/tick',
   path: '/api/public/whatsapp/tick',
@@ -74,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
+  '/api/public/sheets/new-month': typeof ApiPublicSheetsNewMonthRoute
   '/api/public/whatsapp/tick': typeof ApiPublicWhatsappTickRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/whatsapp/zapi/$key': typeof ApiPublicWhatsappZapiKeyRoute
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat': typeof ChatIndexRoute
+  '/api/public/sheets/new-month': typeof ApiPublicSheetsNewMonthRoute
   '/api/public/whatsapp/tick': typeof ApiPublicWhatsappTickRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/whatsapp/zapi/$key': typeof ApiPublicWhatsappZapiKeyRoute
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/api/chat': typeof ApiChatRoute
   '/chat/$threadId': typeof ChatThreadIdRoute
   '/chat/': typeof ChatIndexRoute
+  '/api/public/sheets/new-month': typeof ApiPublicSheetsNewMonthRoute
   '/api/public/whatsapp/tick': typeof ApiPublicWhatsappTickRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
   '/api/public/whatsapp/zapi/$key': typeof ApiPublicWhatsappZapiKeyRoute
@@ -109,6 +118,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/chat/$threadId'
     | '/chat/'
+    | '/api/public/sheets/new-month'
     | '/api/public/whatsapp/tick'
     | '/api/public/whatsapp/webhook'
     | '/api/public/whatsapp/zapi/$key'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/chat/$threadId'
     | '/chat'
+    | '/api/public/sheets/new-month'
     | '/api/public/whatsapp/tick'
     | '/api/public/whatsapp/webhook'
     | '/api/public/whatsapp/zapi/$key'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/api/chat'
     | '/chat/$threadId'
     | '/chat/'
+    | '/api/public/sheets/new-month'
     | '/api/public/whatsapp/tick'
     | '/api/public/whatsapp/webhook'
     | '/api/public/whatsapp/zapi/$key'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   ChatRouteRoute: typeof ChatRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiPublicSheetsNewMonthRoute: typeof ApiPublicSheetsNewMonthRoute
   ApiPublicWhatsappTickRoute: typeof ApiPublicWhatsappTickRoute
   ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
   ApiPublicWhatsappZapiKeyRoute: typeof ApiPublicWhatsappZapiKeyRoute
@@ -189,6 +202,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ChatThreadIdRouteImport
       parentRoute: typeof ChatRouteRoute
     }
+    '/api/public/sheets/new-month': {
+      id: '/api/public/sheets/new-month'
+      path: '/api/public/sheets/new-month'
+      fullPath: '/api/public/sheets/new-month'
+      preLoaderRoute: typeof ApiPublicSheetsNewMonthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/whatsapp/tick': {
       id: '/api/public/whatsapp/tick'
       path: '/api/public/whatsapp/tick'
@@ -232,6 +252,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRouteRoute: ChatRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiPublicSheetsNewMonthRoute: ApiPublicSheetsNewMonthRoute,
   ApiPublicWhatsappTickRoute: ApiPublicWhatsappTickRoute,
   ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
   ApiPublicWhatsappZapiKeyRoute: ApiPublicWhatsappZapiKeyRoute,

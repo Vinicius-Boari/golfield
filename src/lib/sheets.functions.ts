@@ -29,6 +29,15 @@ export const createSheetMonth = createServerFn({ method: "POST" })
     return createMonth(data);
   });
 
+/** The month the panel opened by itself most recently, so every browser can show it. */
+export const getLatestAutoMonth = createServerFn({ method: "GET" }).handler(async () => {
+  const { readDashboardSession } = await import("./dashboard-session.server");
+  if (!(await readDashboardSession())) return [] as { period: string; title: string }[];
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { latestAutoMonth } = await import("./auto-month.server");
+  return latestAutoMonth(supabaseAdmin);
+});
+
 export const getSheetData = createServerFn({ method: "GET" })
   .inputValidator((d) => z.object({ title: z.string().min(1).max(200) }).parse(d))
   .handler(async ({ data }) => {

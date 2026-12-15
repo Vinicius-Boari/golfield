@@ -74,3 +74,8 @@
 - [x] Campos com sugestões ao adicionar, editar e alterar em lote: LIBERADO e IMPRESSO (SIM/NÃO), OK, R. SEPARAÇÃO e as demais colunas úteis (CONFERÊNCIA, ENTREGADOR, ENVIO, TRANSPORTADORA, CLIENTE, datas de hoje), em dezembro e nos meses futuros.
 - [x] Listas em todas as colunas (VOLUME incluído), menos PEDIDO, NF, ENVIO DO P e ENTREGUE, considerando só os últimos 2 meses.
 - [x] Responder com ideias de automação para o site e a planilha.
+
+- [x] Criar sozinho, no dia 1º, a aba do mês novo com as colunas certas — regras testadas e agendamento criado; nenhuma aba de teste criada na planilha real.
+- [ ] Conferir a primeira criação automática em 01/01/2027 — aguarda a publicação pela usuária e a virada do mês.
+- [x] Avisar antes de salvar quando o PEDIDO ou a NF já existe no mês — conferido no painel ao adicionar e editar, sem salvar nada.
+- [x] Ao criar o mês novo, deixar à mostra no menu só o mês criado e o anterior — regra testada; troca real do menu só ocorre na virada do mês.

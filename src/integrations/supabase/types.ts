@@ -129,6 +129,25 @@ export type Database = {
         }
         Relationships: []
       }
+      auto_months: {
+        Row: {
+          created_at: string
+          period: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          period: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          period?: string
+          title?: string
+        }
+        Relationships: []
+      }
       chat_actions: {
         Row: {
           before_values: Json | null
