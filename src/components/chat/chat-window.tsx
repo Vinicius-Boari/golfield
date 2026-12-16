@@ -194,6 +194,12 @@ export function ChatWindow({
             )
             .map((message) => (
               <Message key={message.id} from={message.role} className="max-w-full">
+                {message.role === "assistant" &&
+                  message.parts.some((part) => part.type === "text" && part.text.trim() !== "") && (
+                    <MessageActions aria-label="Opções no início da resposta">
+                      <ReportDownload messageId={message.id} />
+                    </MessageActions>
+                  )}
                 <MessageContent
                   id={`chat-message-${message.id}`}
                   data-chat-report={message.role === "assistant" ? "true" : undefined}
