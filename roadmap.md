@@ -1,5 +1,6 @@
 # Chat de IA no GolField
 
+- [x] Download dos relatórios da IA com opções PDF e Excel, sem indicação CSV ou nomes técnicos de formato na resposta — downloads reais conferidos; PDF em A4 com tabela e Excel com 42 linhas e 3 colunas.
 - [x] Alterar somente a parte central "Operação" da mensagem automática para mostrar pedidos não liberados, preservando o resumo e os destaques — contagem testada; nenhuma mensagem real enviada.
 
 - [x] Envio de WhatsApp com o oficial como principal e o Z-API Omni como reserva após falha confirmada; 99 testes passaram com provedores simulados, nenhuma mensagem real enviada.

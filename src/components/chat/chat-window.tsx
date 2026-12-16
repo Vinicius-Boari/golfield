@@ -55,6 +55,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Checkbox } from "@/components/ui/checkbox";
 import { listSheets } from "@/lib/sheets.functions";
 import { formatChatReport, printChatReport } from "@/lib/chat-report";
+import { ReportDownload } from "@/components/chat/report-download";
 
 type Action = Awaited<ReturnType<typeof listChatActions>>[number];
 
@@ -208,6 +209,7 @@ export function ChatWindow({
                         key={index}
                         className="[&_h2]:border-b [&_h2]:pb-2 [&_h2]:text-primary [&_h3]:text-primary [&_table]:text-sm [&_td]:align-top"
                         tableMaxHeight={0}
+                        controls={{ table: { download: false }, code: { download: false } }}
                         isAnimating={
                           busy &&
                           message.role === "assistant" &&
@@ -270,6 +272,7 @@ export function ChatWindow({
                       >
                         <Clipboard />
                       </MessageAction>
+                      <ReportDownload messageId={message.id} />
                       <Button
                         type="button"
                         variant="ghost"
