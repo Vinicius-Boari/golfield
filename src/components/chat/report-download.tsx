@@ -19,7 +19,7 @@ import {
   downloadChatReportPdf,
 } from "@/lib/chat-report-export";
 
-export function ReportDownload({ messageId }: { messageId: string }) {
+export function ReportDownload({ messageId, iconOnly = false }: { messageId: string; iconOnly?: boolean }) {
   const [preparing, setPreparing] = useState(false);
 
   const report = () => document.getElementById(`chat-message-${messageId}`);
@@ -62,13 +62,15 @@ export function ReportDownload({ messageId }: { messageId: string }) {
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          className="gap-2 text-muted-foreground"
+          size={iconOnly ? "icon-sm" : "sm"}
+          className={iconOnly ? "size-6 text-muted-foreground [&_svg]:size-3.5" : "gap-2 text-muted-foreground"}
+          aria-label={preparing ? "Gerando PDF…" : "Baixar"}
+          title={iconOnly ? "Baixar relatório" : undefined}
           disabled={preparing}
         >
           {preparing ? <Loader2 className="animate-spin" /> : <Download />}
-          {preparing ? "Gerando PDF…" : "Baixar"}
-          {!preparing && <ChevronDown className="size-3.5" />}
+          {!iconOnly && (preparing ? "Gerando PDF…" : "Baixar")}
+          {!iconOnly && !preparing && <ChevronDown className="size-3.5" />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">

@@ -1,5 +1,6 @@
 # Chat de IA no GolField
 
+- [x] Deixar o download superior apenas como ícone, junto de Copiar no quadro da tabela, mantendo PDF, Excel e o botão inferior — posição e downloads conferidos em conversa salva; 5 testes passaram.
 - [x] Mostrar Baixar também no topo de cada resposta da IA, mantendo o botão inferior e as opções PDF e Excel — conferido em conversa salva, com PDF de 2 páginas e Excel de 42 linhas baixados pelo topo; 5 testes passaram.
 - [x] Download dos relatórios da IA com opções PDF e Excel, sem indicação CSV ou nomes técnicos de formato na resposta — downloads reais conferidos; PDF em A4 com tabela e Excel com 42 linhas e 3 colunas.
 - [x] Alterar somente a parte central "Operação" da mensagem automática para mostrar pedidos não liberados, preservando o resumo e os destaques — contagem testada; nenhuma mensagem real enviada.

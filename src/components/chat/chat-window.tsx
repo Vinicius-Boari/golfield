@@ -56,6 +56,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { listSheets } from "@/lib/sheets.functions";
 import { formatChatReport, printChatReport } from "@/lib/chat-report";
 import { ReportDownload } from "@/components/chat/report-download";
+import { ReportMessageContext, ReportTable } from "@/components/chat/report-table";
+
+const reportComponents = { table: ReportTable };
 
 type Action = Awaited<ReturnType<typeof listChatActions>>[number];
 
@@ -195,9 +198,10 @@ export function ChatWindow({
             .map((message) => (
               <Message key={message.id} from={message.role} className="max-w-full">
                 {message.role === "assistant" &&
-                  message.parts.some((part) => part.type === "text" && part.text.trim() !== "") && (
+                  message.parts.some((part) => part.type === "text" && part.text.trim() !== "") &&
+                  !message.parts.some((part) => part.type === "text" && /^\s*\|.+\|\s*$/m.test(formatChatReport(part.text))) && (
                     <MessageActions aria-label="Opções no início da resposta">
-                      <ReportDownload messageId={message.id} />
+                      <ReportDownload messageId={message.id} iconOnly />
                     </MessageActions>
                   )}
                 <MessageContent
@@ -209,12 +213,14 @@ export function ChatWindow({
                       : "w-full"
                   }
                 >
+                  <ReportMessageContext.Provider value={message.role === "assistant" ? message.id : ""}>
                   {message.parts.map((part, index) =>
                     part.type === "text" ? (
                       <MessageResponse
                         key={index}
                         className="[&_h2]:border-b [&_h2]:pb-2 [&_h2]:text-primary [&_h3]:text-primary [&_table]:text-sm [&_td]:align-top"
                         tableMaxHeight={0}
+                        components={reportComponents}
                         controls={{ table: { download: false }, code: { download: false } }}
                         isAnimating={
                           busy &&
@@ -255,6 +261,7 @@ export function ChatWindow({
                       </div>
                     ) : null,
                   )}
+                  </ReportMessageContext.Provider>
                 </MessageContent>
                 {message.role === "assistant" &&
                   message.parts.some((part) => part.type === "text") && (
