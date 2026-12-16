@@ -35,10 +35,11 @@ export function filterDashboardRows(
   view: DashboardView,
 ) {
   let result = validOrderRows(headers, rows);
-  if (view.search.trim())
+  const search = view.search.trim().toLocaleLowerCase("pt-BR");
+  if (search)
     result = result.filter((row) =>
       headers.some((column) =>
-        (row[column] ?? "").toLowerCase().includes(view.search.toLowerCase()),
+        (row[column] ?? "").toLocaleLowerCase("pt-BR").includes(search),
       ),
     );
   for (const [column, value] of Object.entries(view.filters)) {

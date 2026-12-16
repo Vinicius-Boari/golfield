@@ -51,6 +51,20 @@ describe("GolField chat rules", () => {
     ];
     assert.deepEqual(validOrderRows(["PEDIDO", "NF"], rows), [rows[2]]);
   });
+  it("ignores spaces around a search for an order number or any other information", () => {
+    const rows = [
+      { PEDIDO: "2070601", CLIENTE: "RIKELMY" },
+      { PEDIDO: "102", CLIENTE: "ANA" },
+    ];
+    for (const search of [" 2070601 ", " RIKELMY "]) {
+      const filtered = filterDashboardRows(
+        ["PEDIDO", "CLIENTE"],
+        rows,
+        dashboardViewSchema.parse({ search }),
+      );
+      assert.deepEqual(filtered, [rows[0]]);
+    }
+  });
   it("matches the NF yes and no filters shown on the dashboard", () => {
     const rows = [
       { PEDIDO: "102", NF: "550" },

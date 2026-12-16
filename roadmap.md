@@ -1,5 +1,6 @@
 # Chat de IA no GolField
 
+- [x] Ignorar espaços antes e depois do texto na busca em todas as colunas — pedido 2070601 e cliente RIKELMY encontrados no painel com espaços nas duas extremidades; teste automatizado incluído.
 - [x] Deixar o download superior apenas como ícone, junto de Copiar no quadro da tabela, mantendo PDF, Excel e o botão inferior — posição e downloads conferidos em conversa salva; 5 testes passaram.
 - [x] Mostrar Baixar também no topo de cada resposta da IA, mantendo o botão inferior e as opções PDF e Excel — conferido em conversa salva, com PDF de 2 páginas e Excel de 42 linhas baixados pelo topo; 5 testes passaram.
 - [x] Download dos relatórios da IA com opções PDF e Excel, sem indicação CSV ou nomes técnicos de formato na resposta — downloads reais conferidos; PDF em A4 com tabela e Excel com 42 linhas e 3 colunas.
