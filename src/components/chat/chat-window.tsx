@@ -11,6 +11,7 @@ import {
   Check,
   Clipboard,
   Loader2,
+  Printer,
   Save,
   ShieldCheck,
   X,
@@ -53,6 +54,7 @@ import { threadQuery } from "@/lib/chat-queries";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 import { listSheets } from "@/lib/sheets.functions";
+import { formatChatReport, printChatReport } from "@/lib/chat-report";
 
 type Action = Awaited<ReturnType<typeof listChatActions>>[number];
 
@@ -192,6 +194,8 @@ export function ChatWindow({
             .map((message) => (
               <Message key={message.id} from={message.role} className="max-w-full">
                 <MessageContent
+                  id={`chat-message-${message.id}`}
+                  data-chat-report={message.role === "assistant" ? "true" : undefined}
                   className={
                     message.role === "user"
                       ? "bg-chat-user text-chat-user-foreground rounded-md"
@@ -202,13 +206,15 @@ export function ChatWindow({
                     part.type === "text" ? (
                       <MessageResponse
                         key={index}
+                        className="[&_h2]:border-b [&_h2]:pb-2 [&_h2]:text-primary [&_h3]:text-primary [&_table]:text-sm [&_td]:align-top"
+                        tableMaxHeight={0}
                         isAnimating={
                           busy &&
                           message.role === "assistant" &&
                           message.id === messages[messages.length - 1]?.id
                         }
                       >
-                        {part.text}
+                        {formatChatReport(part.text)}
                       </MessageResponse>
                     ) : part.state === "output-available" &&
                       (part.output.actionId || part.output.view) ? (
@@ -264,6 +270,21 @@ export function ChatWindow({
                       >
                         <Clipboard />
                       </MessageAction>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="gap-2 text-muted-foreground"
+                        onClick={() => {
+                          const report = document.getElementById(`chat-message-${message.id}`);
+                          if (!report || !printChatReport(report)) {
+                            toast.error("Não foi possível abrir a impressão. Libere as novas janelas e tente de novo.");
+                          }
+                        }}
+                      >
+                        <Printer />
+                        Imprimir
+                      </Button>
                     </MessageActions>
                   )}
               </Message>
